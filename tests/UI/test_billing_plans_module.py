@@ -55,9 +55,10 @@ def test_billing_plans_table_columns_and_data_integrity(logged_in_page: Page):
     headers = billing_page.get_table_headers()
     logger.info(f"Billing Plans Table Headers: {headers}")
 
-    required_headers = ["S.NO", "CUSTOMER", "PROJECT", "TYPE", "CURRENCY", "START", "STATUS"]
+    required_headers = ["S.NO", "CUSTOMER", "TYPE", "CURRENCY", "START", "STATUS"]
     for req in required_headers:
         assert any(req in h.upper() for h in headers), f"Expected header '{req}' in {headers}"
+    assert any("PLAN" in h.upper() or "PROJECT" in h.upper() for h in headers), f"Expected PLAN or PROJECT column in {headers}"
 
     # 2. Verify rows
     rows = billing_page.get_table_rows()

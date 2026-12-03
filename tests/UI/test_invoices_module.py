@@ -189,3 +189,53 @@ def test_invoices_overpay_tab_behavior(logged_in_page: Page):
         logger.info(f"Pagination under Overpay: {repr(p_el.inner_text())}")
 
     logger.info("Overpay Tab Inspection COMPLETE ✓")
+
+
+@pytest.mark.ui
+def test_collected_this_month_kpi_parity(logged_in_page: Page):
+    """
+    Audit Defect DEF-011:
+    'Collected This Month' KPI card must sum all payments received across
+    all invoices ('Paid', 'Balance', 'Overpay'), not just status == 'Paid'.
+    """
+    page = logged_in_page
+    invoice_page = InvoicePage(page)
+
+    invoice_page.go_to_invoices()
+    page.wait_for_timeout(1500)
+
+    # Toggle to USD to match invoice currency
+    invoice_page.switch_currency("USD")
+    page.wait_for_timeout(1000)
+
+    # 1. Get KPI value
+    kpis = invoice_page.get_kpi_metrics()
+    collected_card = kpis.get("collected_this_month", {})
+    card_amt_str = collected_card.get("amount", "$0.00").replace("$", "").replace(",", "").strip()
+    card_collected = float(card_amt_str) if card_amt_str else 0.0
+
+    # 2. Sum 'PAID' column across all rows in table
+    rows = invoice_page.get_table_rows().all()
+    total_paid_in_table = 0.0
+    for i in range(len(rows)):
+        row_data = invoice_page.get_invoice_row_data(i)
+        paid_val = row_data.get("paid_usd") or row_data.get("paid_inr") or "$0.00"
+        paid_clean = paid_val.replace("$", "").replace("₹", "").replace(",", "").strip()
+        try:
+            total_paid_in_table += float(paid_clean)
+        except ValueError:
+            pass
+
+    logger.info(f"[DEF-011 AUDIT] Card 'Collected This Month': ${card_collected:.2f} | Table Paid Sum: ${total_paid_in_table:.2f}")
+
+    is_buggy = abs(card_collected - total_paid_in_table) > 1.0
+    if is_buggy:
+        logger.warning(
+            f"DEFECT DEF-011 DETECTED: 'Collected This Month' card shows ${card_collected:.2f}, "
+            f"but actual payments in table sum to ${total_paid_in_table:.2f}!"
+        )
+
+    assert not is_buggy, (
+        f"DEFECT DEF-011: 'Collected This Month' card displays ${card_collected:.2f}, "
+        f"which excludes payments from Balance and Overpay invoices (Expected: ${total_paid_in_table:.2f})."
+    )

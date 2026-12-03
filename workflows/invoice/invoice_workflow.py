@@ -43,3 +43,30 @@ class InvoiceWorkflow:
             )
 
         return inv_data
+
+    def verify_all_invoices_in_ledger(
+        self,
+        company_name: str,
+        expected_count: int = 2,
+    ) -> list[dict]:
+        """Search invoices by company and assert that all expected invoices are present."""
+        logger.info(f"Checking Invoices ledger for '{company_name}' (expected count: {expected_count})...")
+        self.invoice_page.go_to_invoices()
+        self.page.wait_for_timeout(1000)
+        self.invoice_page.search_invoices(company_name)
+        self.page.wait_for_timeout(1500)
+
+        rows = self.invoice_page.get_table_rows()
+        count = rows.count()
+        logger.info(f"Found {count} invoice rows for '{company_name}' in Ledger.")
+        assert count >= expected_count, (
+            f"Expected at least {expected_count} invoices for '{company_name}', but found {count}!"
+        )
+
+        invoices = []
+        for i in range(count):
+            row_data = self.invoice_page.get_invoice_row_data(i)
+            invoices.append(row_data)
+            logger.info(f"  Invoice #{i+1}: No='{row_data.get('invoice_no')}', Amount='{row_data.get('amount_usd') or row_data.get('amount_inr')}', Status='{row_data.get('status')}'")
+
+        return invoices

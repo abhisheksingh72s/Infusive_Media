@@ -117,14 +117,27 @@ class ProjectPage:
         'Project Details', 'Budget', 'Resource Allocation', 'Task Management', 'Billing & Invoices'.
         """
         logger.info("Switching to tab: '%s'...", tab_name)
+        # Dismiss any floating popovers if present
+        try:
+            for dismiss in self.page.locator("button:has-text('Dismiss'), .chakra-popover__close-btn, button[aria-label='Close']").all():
+                if dismiss.is_visible():
+                    dismiss.click()
+                    self.page.wait_for_timeout(300)
+        except Exception:
+            pass
+
         tab_locator = self.page.locator(
             f"button.project-tab[role='tab']:has-text('{tab_name}'), button[role='tab']:has-text('{tab_name}')"
         ).first
-        if tab_locator.count() > 0 and tab_locator.is_visible():
-            tab_locator.click()
-        else:
-            btn = self.page.locator("button[role='tab']").filter(has_text=tab_name).first
-            btn.click()
+        try:
+            tab_locator.scroll_into_view_if_needed()
+            tab_locator.click(timeout=5000)
+        except Exception:
+            try:
+                tab_locator.click(force=True)
+            except Exception:
+                btn = self.page.locator("button[role='tab']").filter(has_text=tab_name).first
+                btn.click(force=True)
         self.page.wait_for_timeout(1500)
         logger.info("Active tab is now '%s'.", tab_name)
 
@@ -402,13 +415,20 @@ class ProjectPage:
 
             item = self.page.locator(f"[role='menuitem']:has-text('{svc}'), label:has-text('{svc}')").first
             if item.is_visible():
+                try:
+                    item.scroll_into_view_if_needed(timeout=2000)
+                except Exception:
+                    pass
                 checkbox = item.locator("input[type='checkbox']").first
                 if checkbox.count() > 0:
-                    if not checkbox.is_checked():
-                        checkbox.check(force=True)
-                        logger.info(f"Directly checked service checkbox: '{svc}'")
-                    else:
-                        logger.info(f"Service checkbox already checked: '{svc}'")
+                    try:
+                        if not checkbox.is_checked():
+                            item.click()
+                            logger.info(f"Toggled service checkbox: '{svc}'")
+                        else:
+                            logger.info(f"Service checkbox already checked: '{svc}'")
+                    except Exception:
+                        item.click()
                 else:
                     item.click()
                     logger.info(f"Clicked service item: '{svc}'")
@@ -1070,9 +1090,16 @@ class ProjectPage:
     # PHASE 4.4: BILLING & INVOICES / SERVICES CONFIGURATION
     # -------------------------------------------------------------------------
 
-    def open_billing_invoices_tab(self):
+    def open_billing_invoices_tab(self, company_name: str = None):
         """Switch to Billing & Invoices tab on Project Details page."""
         logger.info("Opening 'Billing & Invoices' tab...")
+        tab_btn = self.page.locator("button[role='tab']:has-text('Billing & Invoices')").first
+        if not tab_btn.is_visible():
+            if company_name:
+                logger.warning(f"Project tab not visible. Re-navigating to project '{company_name}'...")
+                self.go_to_project()
+                self.click_project_hyperlink(company_name)
+                self.page.wait_for_timeout(1500)
         self.switch_to_tab("Billing & Invoices")
         self.page.wait_for_timeout(1000)
         self.page.locator("button:has-text('Add Service'), button:has-text('Create Plan')").first.wait_for(
@@ -1420,7 +1447,7 @@ class ProjectPage:
           </footer>
         """
         if generate_invoice_now:
-            btn = self.page.locator("button:has-text('Create Plan & Generate Invoice Now')").first
+            btn = self.page.locator("button:has-text('Create Plan & Generate Invoice')").first
         else:
             btn = self.page.locator("button[type='submit']:has-text('Create Plan'), button:has-text('Create Plan'):not(:has-text('Generate'))").first
         btn.click()

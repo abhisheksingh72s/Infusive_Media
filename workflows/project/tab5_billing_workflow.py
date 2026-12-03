@@ -20,6 +20,7 @@ class ProjectBillingWorkflow:
 
     def setup_recurring_billing_plan(
         self,
+        company_name: str = None,
         cycle: str = "Weekly",
         currency: str = "USD",
         unit_price: str = "500",
@@ -39,11 +40,7 @@ class ProjectBillingWorkflow:
         effective_next = next_invoice_date or today_str
 
         logger.info(f"Setting up Tab 5 Recurring Plan (Cycle: {cycle}, Currency: {currency}, Service: {service_name}, Next Date: {effective_next}, GenerateNow: {generate_invoice_now})...")
-        # Ensure fresh project data and budget state from Tab 1 & Tab 2 saves
-        logger.info("Reloading page to synchronize project duration and service budget into Tab 5...")
-        self.page.reload()
-        self.page.wait_for_timeout(1500)
-        self.project_page.open_billing_invoices_tab()
+        self.project_page.open_billing_invoices_tab(company_name=company_name)
         self.page.wait_for_timeout(1000)
 
         self.project_page.select_billing_type("Recurring")
@@ -118,6 +115,67 @@ class ProjectBillingWorkflow:
             "project_id": captured_project_id,
             "today_str": today_str,
             "cycle": cycle,
+            "currency": currency,
+            "amount": str(float(unit_price) * float(qty)),
+            "generate_invoice_now": generate_invoice_now,
+        }
+
+    def setup_one_time_billing_plan(
+        self,
+        company_name: str = None,
+        currency: str = "USD",
+        unit_price: str = "100",
+        qty: str = "1",
+        service_name: str = None,
+        invoice_date: str = None,
+        due_date: str = None,
+        generate_invoice_now: bool = True,
+    ) -> dict:
+        """
+        Open Tab 5, configure One-Time plan, add service, and save via 'Create Plan & Generate Invoice Now'.
+        """
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        effective_inv = invoice_date or today_str
+        effective_due = due_date or today_str
+
+        logger.info(f"Setting up Tab 5 One-Time Plan (Currency: {currency}, Service: {service_name}, Date: {effective_inv}, GenerateNow: {generate_invoice_now})...")
+        self.project_page.open_billing_invoices_tab(company_name=company_name)
+        self.page.wait_for_timeout(1000)
+
+        self.project_page.select_billing_type("One-Time")
+        self.project_page.select_billing_currency(currency)
+        self.project_page.set_one_time_dates(invoice_date=effective_inv, due_date=effective_due)
+
+        # Add Service Row
+        self.project_page.click_add_service()
+        self.project_page.fill_service_row(
+            row_index=0,
+            service_name=service_name or "",
+            service_option_index=1,
+            description="One-Time Milestone Service",
+            qty=qty,
+            unit_price=unit_price,
+            gst_percent="18",
+        )
+
+        # Ensure recipient email is selected
+        self.project_page.select_to_email()
+
+        # Submit plan
+        logger.info(f"Submitting One-Time plan (generate_invoice_now={generate_invoice_now})...")
+        self.project_page.click_create_plan(generate_invoice_now=generate_invoice_now)
+
+        try:
+            toast = self.page.locator(".chakra-toast, [role='status'], [role='alert']").first
+            if toast.is_visible(timeout=5000):
+                logger.info(f"Captured One-Time Plan Submission Toast: '{toast.inner_text().strip()}'")
+        except Exception:
+            pass
+
+        self.page.wait_for_timeout(2500)
+
+        return {
+            "billing_type": "One-Time",
             "currency": currency,
             "amount": str(float(unit_price) * float(qty)),
             "generate_invoice_now": generate_invoice_now,

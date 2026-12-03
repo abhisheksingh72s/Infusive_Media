@@ -18,6 +18,7 @@ This repository tracks confirmed software defects (bugs) and proposed product/ar
 | **`DEF-008`** | **DEFECT** | Major | Customer (`/customers/{id}`) | Invoice amounts now render native currency ($/€), but KPI summary cards default to INR (₹) for US clients | **PARTIALLY RESOLVED** |
 | **`DEF-009`** | **DEFECT** | Medium | Customer (`/customers/{id}` Client Profile -> Tax) | GSTIN label hardcoded; fails to dynamically switch to EIN (US) or VAT (UK) | **PARTIALLY FIXED** |
 | **`DEF-010`** | **DEFECT** | Medium / High | Billing Plans (`/allBillingPlans` Edit Modal) | Inactive plan Next Invoice Date update to today is discarded by backend recalculation engine; date remains unchanged | **CONFIRMED (BUG OPEN)** |
+| **`DEF-011`** | **DEFECT** | Critical / Major | Invoices (`/invoice-list-page` KPI Cards) | `Collected This Month` card ignores payments from `Balance` (partial) and `Overpay` invoices; only sums status == 'Paid' | **CONFIRMED (NEW DEFECT)** |
 | **`SUG-001`** | **SUGGESTION** | High (Policy) | Projects (`Tabs 2, 3, 4, 5`) | Inactive Project Lockout: Freeze Budget, Resources, Tasks, and Billing mutations | **VERIFIED IMPLEMENTED** |
 | **`SUG-002`** | **SUGGESTION** | High (Architecture) | Billing (`check-duplicate`) | Check Overlapping Recurring Date Ranges (`start <= EndDate`) instead of exact start date only | **SUBMITTED TO DEV** |
 | **`SUG-003`** | **SUGGESTION** | Medium (UX) | Project Status Lifecycle | Deactivation/Reactivation Modals (`[ Stop Billing ]` vs `[ Continue Billing ]`) | **VERIFIED IMPLEMENTED** |
@@ -246,6 +247,36 @@ This repository tracks confirmed software defects (bugs) and proposed product/ar
   - **Dialog Copy Fix:** On edit/update, the duplicate prompt should state *"Update anyway"* instead of *"Create anyway"*.
 - **Automated Verification:**
   - Automated network trace captured live: `PUT /api/projects/1/billing/5` -> sent `2026-11-17`, returned `2026-12-01T00:00:00`.
+
+---
+
+### Defect 11: `DEF-011` — "Collected This Month" KPI Card Calculation Fails to Aggregate Payments from `Balance` and `Overpay` Invoices
+- **Type:** **DEFECT (Financial Aggregation & Calculation Anomaly)**
+- **Severity:** Critical / Major (Financial Reporting Inaccuracy & Revenue Misstatement)
+- **Module:** Invoices Ledger (`https://infusive-front.jobvritta.com/invoice-list-page` -> Top KPI Deck)
+- **Reference Evidence:** User Screenshot `media_1795011027027_c03467bd.jpg`
+- **Observed Behavior:**
+  - In the top KPI deck, the green **`COLLECTED THIS MONTH`** summary card displays **`$500.00`**.
+  - However, the underlying table clearly records payments across 4 distinct customer invoices this month:
+    1. `INV-2026-0001` (`Enterprise Solutions UNI` | Status: `PAID`): Amount: `$500.00` | **Paid: `$500.00`** | Outstanding: `$0.00`
+    2. `INV-2026-0002` (`C1 Global 18074824_1` | Status: `BALANCE`): Amount: `$100.00` | **Paid: `$50.00`** | Outstanding: `$50.00`
+    3. `INV-2026-0003` (`C2 Global 18075144_2` | Status: `BALANCE`): Amount: `$100.00` | **Paid: `$50.00`** | Outstanding: `$50.00`
+    4. `INV-2026-0004` (`C3 Global 18075442_3` | Status: `OVERPAY`): Amount: `$100.00` | **Paid: `$200.00`** | Outstanding: `-$100.00`
+  - Total Actual Cash Collected:
+    $$\$500.00 + \$50.00 + \$50.00 + \$200.00 = \mathbf{\$800.00}$$
+  - Total Invoiced Revenue Realized:
+    $$\$500.00 + \$50.00 + \$50.00 + \$100.00 = \mathbf{\$700.00}$$
+  - The KPI card only displays **`$500.00`**, exactly matching only the single invoice with status `PAID` (`Enterprise Solutions UNI`), completely ignoring the $100 collected from `Balance` invoices and $200 from the `Overpay` invoice!
+- **Root Cause:**
+  - The aggregation logic (in backend endpoint or frontend selector) erroneously calculates:
+    $$\text{Collected This Month} = \sum \text{Invoice.PaidAmount} \quad \text{WHERE } \text{Status} == \text{'Paid'}$$
+    rather than summing payments received across all non-cancelled invoices (`Paid`, `Balance`, `Overpay`).
+- **Expected Accounting Behavior:**
+  - Cash collected must reflect all customer payments captured within the period regardless of invoice settlement state:
+    $$\text{Collected This Month} = \sum_{\text{All Invoices}} \text{PaidAmount} \quad (\text{or payments logged in current month})$$
+  - The card must accurately report **`$800.00`** (or **`$700.00`** if overpayments are tracked separately).
+- **Automated Verification:**
+  - Verified from live table data in `tests/UI/test_invoices_module.py` and UI audit trace.
 
 ---
 

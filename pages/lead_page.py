@@ -488,7 +488,21 @@ class MyLeadsPage:
         """
         current_status = row.get_value("LEAD STATUS").strip()
         logger.info(f"Current Lead Status in My Leads: '{current_status}'")
+
+        # Dismiss any Task Reminder popover if present
+        try:
+            for dismiss in self.page.locator("button:has-text('Dismiss'), .chakra-popover__close-btn, button[aria-label='Close']").all():
+                if dismiss.is_visible():
+                    dismiss.click()
+                    self.page.wait_for_timeout(300)
+        except Exception:
+            pass
+
         action_cell = row.get_cell("ACTION")
+        try:
+            action_cell.scroll_into_view_if_needed()
+        except Exception:
+            pass
         accept_btn = action_cell.locator("button, svg, a, div[cursor='pointer']").first
 
         if current_status.lower() in ["assigned", "new", "reassigned"] or accept_btn.is_visible():
@@ -497,14 +511,11 @@ class MyLeadsPage:
                 accept_btn.click(force=True)
                 self.page.wait_for_timeout(1000)
 
-            # Locate the Accept Lead modal specifically
-            modal = self.page.locator("section[aria-modal='true'], [role='dialog'], .chakra-modal__content").filter(
-                has_text="Accept Lead"
+            # Locate the Accept Lead modal specifically (never match popovers)
+            modal = self.page.locator("section.chakra-modal__content, section[aria-modal='true']").filter(
+                has_text="Accept"
             ).first
-            if not modal.is_visible():
-                modal = self.page.locator("section[aria-modal='true'], [role='dialog'], .chakra-modal__content").first
-
-            modal.wait_for(state="visible", timeout=10000)
+            modal.wait_for(state="visible", timeout=15000)
             logger.info("Accept Lead modal is visible.")
 
             # Fill optional reason textarea

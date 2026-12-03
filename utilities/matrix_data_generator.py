@@ -301,6 +301,7 @@ def get_matrix_clients() -> List[Dict[str, Any]]:
         clients.append({
             "client_id": c_id,
             "company_name": c_name,
+            "initial": initial,
             "country": country,
             "country_code": code,
             "address": comp["address"],

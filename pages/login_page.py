@@ -52,7 +52,7 @@ class LoginPage:
         Returns True if a card was dismissed, False otherwise.
         """
         try:
-            card = self.page.locator("div.css-1hyhc6u, div:has-text('Invoice Due Reminder')").first
+            card = self.page.locator("div:has-text('Invoice Due Reminder'):has(button)").first
             if card.is_visible(timeout=timeout):
                 # Try clicking 'Dismiss' button first
                 dismiss_btn = card.locator("button:has-text('Dismiss'), button.css-i8y1hn").first

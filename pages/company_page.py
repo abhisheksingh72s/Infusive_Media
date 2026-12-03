@@ -54,19 +54,17 @@ class CompanyPage:
             pass
 
         if "/quick-lead" not in self.page.url:
-            try:
+            self.click_add_new_company_menu()
+            self.page.wait_for_timeout(500)
+            quick_lead_opt = self.page.locator(
+                "button:has-text('Add Quick Lead'), [role='menuitem']:has-text('Add Quick Lead'), p:has-text('Add Quick Lead')"
+            ).first
+            if not quick_lead_opt.is_visible():
                 self.click_add_new_company_menu()
-                self.page.wait_for_timeout(400)
-                self.page.get_by_role("menuitem", name="Add Quick Lead").click(timeout=5000)
-            except Exception:
-                self.page.goto("https://infusive-front.jobvritta.com/quick-lead", wait_until="domcontentloaded")
+                self.page.wait_for_timeout(500)
+            quick_lead_opt.click()
 
-        try:
-            self.page.wait_for_url("**/quick-lead**", timeout=15000)
-        except Exception:
-            self.page.goto("https://infusive-front.jobvritta.com/quick-lead", wait_until="domcontentloaded")
-            self.page.wait_for_url("**/quick-lead**", timeout=15000)
-
+        self.page.wait_for_url("**/quick-lead**", timeout=15000)
         name_loc = self.page.locator("input[name='Name'], input[placeholder*='Name']").first
         name_loc.wait_for(state="visible", timeout=30000)
         self.page.wait_for_timeout(500)
@@ -197,19 +195,56 @@ class CompanyPage:
             phone_input.fill(phone)
             self.page.wait_for_timeout(300)
 
-        # 5. SERVICE INTERESTED IN
-        if service is not None:
-            svc_btn = self.page.locator(".chakra-form-control:has(label:has-text('Service Interested In')) button, button:has-text('Select Services')").first
-            if svc_btn.is_visible():
+        # 5. SERVICE INTERESTED IN (Select at least 5 services)
+        svc_btn = self.page.locator(".chakra-form-control:has(label:has-text('Service Interested In')) button, button:has-text('Select Services'), button:has-text('selected')").first
+        if svc_btn.is_visible():
+            menu_list = self.page.locator(".chakra-menu__menu-list:visible, [role='menu']:visible").first
+            if not menu_list.is_visible():
                 svc_btn.click()
-                self.page.wait_for_timeout(400)
-                item = self.page.locator(f"[role='menuitem']:has-text('{service}'), [role='option']:has-text('{service}')").first
-                if item.is_visible():
-                    item.click()
-                    logger.info(f"Selected Quick Lead service: '{service}'")
+                self.page.wait_for_timeout(500)
+
+            visible_menu = self.page.locator(".chakra-menu__menu-list:visible, [role='menu']:visible").first
+            options = visible_menu.locator("label.chakra-checkbox, [role='menuitem']")
+            opt_count = options.count()
+            logger.info(f"Quick Lead Services dropdown opened with {opt_count} options.")
+
+            selected_count = 0
+            for i in range(opt_count):
+                if selected_count >= 5:
+                    break
+                opt = options.nth(i)
+                try:
+                    opt_text = opt.inner_text().strip()
+                except Exception:
+                    continue
+                if not opt_text or "select all" in opt_text.lower():
+                    continue
+
+                try:
+                    opt.scroll_into_view_if_needed(timeout=2000)
+                except Exception:
+                    pass
+
+                input_chk = opt.locator("input[type='checkbox']").first
+                is_checked = False
+                if input_chk.count() > 0:
+                    try:
+                        is_checked = input_chk.is_checked()
+                    except Exception:
+                        pass
+
+                if not is_checked:
+                    opt.click()
+                    selected_count += 1
+                    logger.info(f"Selected Quick Lead service ({selected_count}/5): '{opt_text}'")
                     self.page.wait_for_timeout(300)
                 else:
-                    self.page.keyboard.press("Escape")
+                    selected_count += 1
+                    logger.info(f"Already selected Quick Lead service ({selected_count}/5): '{opt_text}'")
+
+            # Close menu cleanly
+            self.page.keyboard.press("Escape")
+            self.page.wait_for_timeout(300)
 
     def fill_company_form(
         self,
@@ -929,18 +964,17 @@ class CompanyPage:
         save_btn.scroll_into_view_if_needed()
 
         try:
-            with self.page.expect_response(lambda res: "CompanyPoc/addUpdatepoc" in res.url, timeout=20000) as resp_info:
+            with self.page.expect_response(lambda res: "CompanyPoc/addUpdatepoc" in res.url, timeout=60000) as resp_info:
                 save_btn.click()
             res = resp_info.value
             logger.info(f"CompanyPoc/addUpdatepoc response: status={res.status}")
         except Exception as e:
             logger.warning(f"Response wait exception: {e}")
-            save_btn.click()
 
         self.page.wait_for_timeout(2000)
         # Check for success toast or form closure
         try:
-            self.page.locator("form#poc-form").wait_for(state="hidden", timeout=10000)
+            self.page.locator("form#poc-form").wait_for(state="hidden", timeout=15000)
         except Exception:
             pass
         logger.info("Add New POC form submitted.")

@@ -50,8 +50,8 @@ class ProjectDetailsWorkflow:
         )
         self.page.wait_for_timeout(400)
 
-        # 3. Select Services Interested In
-        target_services = services or ["PPC", "Meta Ads"]
+        # 3. Select Services Interested In (Minimum 5 services)
+        target_services = services or ["PPC", "Meta Ads", "SEO", "UI/UX Design", "Web Development"]
         try:
             self.project_page.select_services_interested_in(target_services)
         except Exception as e:

@@ -248,7 +248,7 @@ def module_reports(request):
                     pass
 
         page.add_locator_handler(
-            page.locator("div.css-1hyhc6u, div:has-text('Invoice Due Reminder')").first,
+            page.locator("div:has-text('Invoice Due Reminder'):has(button)").first,
             _dismiss_invoice_due_handler,
         )
     except Exception:

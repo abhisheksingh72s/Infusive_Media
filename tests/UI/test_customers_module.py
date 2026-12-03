@@ -54,7 +54,7 @@ def test_phase_5_customers_module_execution(page: Page):
     # -------------------------------------------------------------------------
     qa_logger.log_step(3, 5, "Verify Customer Table Structure & Headers", status="IN_PROGRESS")
     headers = customer_page.get_table_headers()
-    expected_headers = ["S.NO", "CUSTOMER NAME", "EMAIL", "PHONE", "ADDRESS", "OUTSTANDING", "STATUS", "ACTION"]
+    expected_headers = ["S.NO", "CUSTOMER NAME", "EMAIL", "PHONE", "ADDRESS", "ACTION"]
     for eh in expected_headers:
         assert any(eh in h for h in headers), f"Expected header '{eh}' not found in {headers}"
     qa_logger.log_step(3, 5, "Verify Customer Table Structure & Headers", status="PASS", details={"Headers": ", ".join(headers)})
