@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 EXPECTED_ASSIGNMENT_HEADERS = [
     "S.No",
     "User Name",
-    "Created Leads",
+    "Total Leads",
     "Accepted",
     "Not Accepted",
     "Rejected",
@@ -29,6 +29,7 @@ EXPECTED_ASSIGNMENT_HEADERS = [
 HEADER_KEY_MAP = {
     "S.No": "sNo",
     "User Name": "userName",
+    "Total Leads": "createdLeads",
     "Created Leads": "createdLeads",
     "Accepted": "accepted",
     "Not Accepted": "notAccepted",
@@ -52,7 +53,7 @@ class LeadAssignmentReportPage:
         self.page = page
         env_url = os.getenv("BASE_URL") or "https://infusive-front.jobvritta.com/login"
         clean_base = env_url.replace("/login", "").rstrip("/")
-        self.report_url = f"{clean_base}/lead-report"
+        self.report_url = f"{clean_base}/assign-report"
 
         # Captured API response holder
         self.captured_api_payloads: List[Dict[str, Any]] = []
@@ -60,27 +61,34 @@ class LeadAssignmentReportPage:
         # Locators based on Chakra UI DOM
         self.heading: Locator = page.locator("p:has-text('Lead Assignment Report')")
         self.search_input: Locator = page.locator("input[placeholder='Search by name']")
+        self.user_status_select: Locator = page.locator("select.chakra-select").first
         self.date_range_input: Locator = page.locator("input[placeholder='Select Date Range']")
-        
+
         # Filter Popover Locators
         self.filter_btn: Locator = page.locator("button:has-text('Filter')").first
-        self.filter_popover: Locator = page.locator("section[id*='popover-content']").first
-        self.filter_search_input: Locator = page.locator("input[placeholder='Search Assign To']")
-        self.filter_reset_btn: Locator = page.locator("button:has-text('Reset')")
-        self.filter_apply_btn: Locator = page.locator("button:has-text('Apply')")
+        self.filter_popover: Locator = page.locator("section[role='dialog']:has(button:has-text('Apply'))").first
+        self.filter_search_input: Locator = self.filter_popover.locator("input").last
+        self.filter_reset_btn: Locator = self.filter_popover.locator("button:has-text('Reset')")
+        self.filter_apply_btn: Locator = self.filter_popover.locator("button:has-text('Apply')")
 
-        # Sort By Popover Locators
-        self.sort_by_btn: Locator = page.locator("button:has-text('User Name'), button[id*='popover-trigger-']").last
+        # Sort By & Columns & Export Locators
+        self.sort_by_btn: Locator = page.locator("p:has-text('Sort By') + button").first
+        self.sort_popover: Locator = page.locator("section[role='dialog']:has-text('User Name (Z-A)')").first
+        self.columns_btn: Locator = page.locator("button:has-text('Columns (')").first
+        self.columns_popover: Locator = page.locator("section[role='dialog']:has-text('Show / Hide Columns')").first
+        self.export_btn: Locator = page.locator("button:has-text('Export')").first
 
         # Table Locators
         self.table: Locator = page.locator("table.chakra-table").first
         self.header_cells: Locator = page.locator("thead.table_header tr th")
         self.body_rows: Locator = page.locator("tbody tr")
-        self.grand_total_row: Locator = page.locator("tbody tr:has-text('Grand Total')")
-        
+        self.grand_total_row: Locator = page.locator("tfoot tr:has-text('Grand Total'), tbody tr:has-text('Grand Total')")
+
         # Pagination Locators
         self.pagination_info: Locator = page.locator("p:has-text('Showing')")
-        self.page_size_select: Locator = page.locator("select.chakra-select")
+        self.page_size_select: Locator = page.locator("select.chakra-select").last
+        self.prev_page_btn: Locator = page.locator("ul.pagination li.previous a").first
+        self.next_page_btn: Locator = page.locator("ul.pagination li.next a").first
 
     def attach_network_listener(self):
         """Listen to incoming network responses to capture report API payloads."""
@@ -105,14 +113,14 @@ class LeadAssignmentReportPage:
         
         self.attach_network_listener()
 
-        # Try clicking sidebar Report menu -> Lead Assignment Report
+        # Try clicking sidebar Report menu -> Assignment Report (/assign-report)
         try:
-            report_menu = self.page.locator("a:has-text('Report'), button:has-text('Report'), .nav-item:has-text('Report')").first
-            if report_menu.is_visible():
+            report_menu = self.page.locator("a:has-text('Report')").first
+            if report_menu.is_visible(timeout=3000):
                 report_menu.click()
                 self.page.wait_for_timeout(500)
-                assign_sub = self.page.locator("a:has-text('Assignment Report'), a:has-text('Lead Assignment'), a[href*='lead-report']").first
-                if assign_sub.is_visible():
+                assign_sub = self.page.locator("a[href='/assign-report'], a:has-text('Assignment Report')").first
+                if assign_sub.is_visible(timeout=2000):
                     assign_sub.click()
                 else:
                     self.page.goto(self.report_url, wait_until="domcontentloaded")
@@ -121,9 +129,10 @@ class LeadAssignmentReportPage:
         except Exception:
             self.page.goto(self.report_url, wait_until="domcontentloaded")
 
-        self.page.wait_for_load_state("networkidle")
+        self.heading.wait_for(state="visible", timeout=15000)
         self.table.wait_for(state="visible", timeout=15000)
-        logger.info("Lead Assignment Report loaded successfully.")
+        self.page.wait_for_timeout(1200)
+        logger.info("Lead Assignment Report loaded successfully at %s", self.page.url)
 
     def get_table_headers(self) -> List[str]:
         """Extract clean text of all table headers from DOM."""
@@ -154,7 +163,7 @@ class LeadAssignmentReportPage:
 
             cells = row.locator("td")
             cell_count = cells.count()
-            if cell_count == 0:
+            if cell_count < 2:
                 continue
 
             row_dict = {}
@@ -212,10 +221,123 @@ class LeadAssignmentReportPage:
         return total_dict
 
     def search_by_name(self, name: str):
-        """Type name into the search bar."""
+        """Type name into the search bar and wait for UI table refresh."""
         self.search_input.fill(name)
+        self.page.wait_for_timeout(1200)
+
+    def clear_search(self):
+        """Clear the search input and wait for UI table refresh."""
+        self.search_input.fill("")
+        self.page.wait_for_timeout(1200)
+
+    def select_user_status(self, value: str):
+        """Select user status dropdown ('Active', 'Inactive', or 'All')."""
+        self.user_status_select.select_option(value)
+        self.page.wait_for_timeout(1200)
+
+    def get_user_status_options(self) -> List[str]:
+        """Return available option values from the User Status dropdown."""
+        return self.user_status_select.locator("option").evaluate_all(
+            "els => els.map(e => e.value)"
+        )
+
+    def open_filter_popover(self):
+        """Open the Filter popover dialog."""
+        self.filter_btn.click()
+        self.filter_popover.wait_for(state="visible", timeout=5000)
+
+    def select_filter_category(self, category: str):
+        """Select a radio category inside Filter popover (e.g. 'Assign To', 'Created By', 'Source Filter', 'Department', 'Team')."""
+        self.filter_popover.locator(f"div:has(> p:text-is('{category}')) label, label:has(input[value='{category}'])").first.click()
+        self.page.wait_for_timeout(400)
+
+    def apply_filter_items(self, item_names: List[str], search_text: str = ""):
+        """Select items inside the currently active Filter category and click Apply."""
+        if search_text:
+            self.filter_search_input.fill(search_text)
+            self.page.wait_for_timeout(400)
+        for name in item_names:
+            self.filter_popover.locator(f"p:text-is('{name}')").first.click()
+            self.page.wait_for_timeout(200)
+        self.filter_apply_btn.click()
+        self.page.wait_for_timeout(1200)
+
+    def reset_filter(self):
+        """Open Filter if needed and click Reset."""
+        if not self.filter_popover.is_visible():
+            self.open_filter_popover()
+        self.filter_reset_btn.click()
+        self.page.wait_for_timeout(1200)
+
+    def open_sort_popover(self):
+        """Open Sort By popover."""
+        self.sort_by_btn.click()
+        self.sort_popover.wait_for(state="visible", timeout=5000)
+
+    def get_sort_options(self) -> List[str]:
+        """Return all sort option labels from Sort By popover."""
+        return [
+            p.inner_text().strip()
+            for p in self.sort_popover.locator("p.chakra-text").all()
+            if p.inner_text().strip() and p.inner_text().strip() != "Sort By"
+        ]
+
+    def select_sort_option(self, option_text: str):
+        """Open Sort By popover if closed and select the given sort option."""
+        if not self.sort_popover.is_visible():
+            self.open_sort_popover()
+        self.sort_popover.locator(f"p:text-is('{option_text}')").first.click()
+        self.page.wait_for_timeout(1200)
+
+    def open_columns_popover(self):
+        """Open Show / Hide Columns popover."""
+        self.columns_btn.click()
+        self.columns_popover.wait_for(state="visible", timeout=5000)
+
+    def get_columns_button_text(self) -> str:
+        """Return current button text like 'Columns (13/13)'."""
+        return (self.columns_btn.inner_text() or "").strip()
+
+    def toggle_column(self, column_name: str, should_be_checked: bool):
+        """Check or uncheck a column checkbox inside Show / Hide Columns popover."""
+        if not self.columns_popover.is_visible():
+            self.open_columns_popover()
+        label = self.columns_popover.locator(f"label:has(p:text-is('{column_name}'))").first
+        checkbox = label.locator("input[type='checkbox']").first
+        if checkbox.is_checked() != should_be_checked:
+            label.click()
+            self.page.wait_for_timeout(200)
+
+    def select_all_columns(self):
+        """Click 'Select all' inside Show / Hide Columns popover."""
+        if not self.columns_popover.is_visible():
+            self.open_columns_popover()
+        self.columns_popover.locator("button:has-text('Select all')").click()
+        self.page.wait_for_timeout(300)
+
+    def clear_all_columns(self):
+        """Click 'Clear all' inside Show / Hide Columns popover."""
+        if not self.columns_popover.is_visible():
+            self.open_columns_popover()
+        self.columns_popover.locator("button:has-text('Clear all')").click()
+        self.page.wait_for_timeout(300)
+
+    def close_columns_popover(self):
+        """Close the Show / Hide Columns popover."""
+        if self.columns_popover.is_visible():
+            self.columns_popover.locator("button[aria-label='Close']").click()
+            self.page.wait_for_timeout(200)
+
+    def select_page_size(self, size: str):
+        """Select pagination page size ('50', '100', '200', '500')."""
+        self.page_size_select.select_option(size)
         self.page.wait_for_timeout(1000)
-        self.page.wait_for_load_state("networkidle")
+
+    def click_export_and_download(self):
+        """Click Export button and return Playwright Download object."""
+        with self.page.expect_download(timeout=20000) as download_info:
+            self.export_btn.click()
+        return download_info.value
 
     def get_pagination_text(self) -> str:
         """Return the pagination label, e.g., 'Showing 1-10 of 10 records'."""
@@ -224,13 +346,28 @@ class LeadAssignmentReportPage:
         return ""
 
     def select_date_range(self, from_date: Any, to_date: Any) -> str:
-        """Select a date range using the global DatePickerHelper utility."""
-        return DatePickerHelper.select_date_range(
-            page=self.page,
-            input_element=self.date_range_input,
-            from_date=from_date,
-            to_date=to_date
-        )
+        """Select a date range using DatePickerHelper calendar controls without hanging on networkidle."""
+        from_y, from_m, from_d = DatePickerHelper.parse_date(from_date)
+        to_y, to_m, to_d = DatePickerHelper.parse_date(to_date)
+
+        self.date_range_input.scroll_into_view_if_needed()
+        cal = self.page.locator("div.react-datepicker__month-container, div.react-datepicker").first
+        self.page.evaluate("if (document.activeElement) document.activeElement.blur()")
+        self.page.wait_for_timeout(200)
+        if not cal.is_visible():
+            self.date_range_input.click()
+            self.page.wait_for_timeout(300)
+        cal.wait_for(state="visible", timeout=10000)
+
+        DatePickerHelper._select_year_and_month(self.page, from_y, from_m)
+        DatePickerHelper._click_day(self.page, from_d)
+        self.page.wait_for_timeout(300)
+
+        DatePickerHelper._select_year_and_month(self.page, to_y, to_m)
+        DatePickerHelper._click_day(self.page, to_d)
+        self.page.wait_for_timeout(1200)
+
+        return (self.date_range_input.input_value() or self.date_range_input.text_content() or "").strip()
 
     def get_captured_report_data(self) -> Optional[List[Dict[str, Any]]]:
         """Return the extracted backend API rows captured during page load."""
