@@ -192,8 +192,8 @@ class LeadReportValidator:
                 if not is_pass:
                     mismatches.append(err_msg)
 
-        # Grand Total Validation
-        calculated_api_gt = cls.calculate_grand_totals(dom_user_rows)
+        # Grand Total Validation (compute from API records, not DOM rows)
+        calculated_api_gt = cls.calculate_grand_totals(api_records)
         norm_dom_gt = cls.normalize_ui_row(dom_grand_total) if dom_grand_total else {}
 
         logger.info(

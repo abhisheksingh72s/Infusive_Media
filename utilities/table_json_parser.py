@@ -9,18 +9,20 @@ EXPECTED_HEADERS = [
     "S.NO",
     "USER NAME",
     "TOTAL LEADS",
-    "ASSIGNED",
     "ACCEPTED",
-    "PENDING",
+    "NOT ACCEPTED",
     "REJECTED",
+    "ASSIGNED",
     "CONTACTED",
-    "WON",
-    "LOST",
     "REQUIREMENT GATHERING",
     "PROPOSAL SHARED",
     "NEGOTIATION",
     "DECISION PENDING",
-    "NOT INTERESTED"
+    "WON",
+    "LOST",
+    "NOT INTERESTED",
+    "DUPLICATE",
+    "UNASSIGNED",
 ]
 
 # UI Header to camelCase JSON Key Mapping
@@ -28,18 +30,21 @@ HEADER_TO_JSON_KEY = {
     "S.NO": "sNo",
     "USER NAME": "userName",
     "TOTAL LEADS": "totalLeads",
-    "ASSIGNED": "assigned",
     "ACCEPTED": "accepted",
+    "NOT ACCEPTED": "notAccepted",
     "PENDING": "pending",
     "REJECTED": "rejected",
+    "ASSIGNED": "assigned",
     "CONTACTED": "contacted",
-    "WON": "won",
-    "LOST": "lost",
     "REQUIREMENT GATHERING": "requirementGathering",
     "PROPOSAL SHARED": "proposalShared",
     "NEGOTIATION": "negotiation",
     "DECISION PENDING": "decisionPending",
-    "NOT INTERESTED": "notInterested"
+    "WON": "won",
+    "LOST": "lost",
+    "NOT INTERESTED": "notInterested",
+    "DUPLICATE": "duplicate",
+    "UNASSIGNED": "unassigned",
 }
 
 

@@ -10,18 +10,20 @@ logger = logging.getLogger(__name__)
 UI_COLUMNS = [
     "User Name",
     "Total Leads",
-    "Assigned",
     "Accepted",
-    "Pending",
+    "Not Accepted",
     "Rejected",
+    "Assigned",
     "Contacted",
-    "Won",
-    "Lost",
     "Requirement Gathering",
     "Proposal Shared",
     "Negotiation",
     "Decision Pending",
-    "Not Interested"
+    "Won",
+    "Lost",
+    "Not Interested",
+    "Duplicate",
+    "Unassigned",
 ]
 
 # API key fallback aliases to handle potential key variations from backend
@@ -30,7 +32,10 @@ API_KEY_MAPPING = {
     "Total Leads": ["totalLeads", "total_leads", "totalCount", "total"],
     "Assigned": ["assignedLeads", "assigned_leads", "assignedCount", "assigned"],
     "Accepted": ["acceptedLeads", "accepted_leads", "acceptedCount", "accepted"],
-    "Pending": ["pendingLeads", "pending_leads", "pendingCount", "pending"],
+    "Not Accepted": [
+        "notAcceptedLeads", "not_accepted_leads", "notAccepted", "not_accepted",
+        "pendingLeads", "pending_leads", "pendingCount", "pending",
+    ],
     "Rejected": ["rejectedLeads", "rejected_leads", "rejectedCount", "rejected"],
     "Contacted": ["contactedLeads", "contacted_leads", "contactedCount", "contacted"],
     "Won": ["wonLeads", "won_leads", "wonCount", "won"],
@@ -41,7 +46,9 @@ API_KEY_MAPPING = {
     "Proposal Shared": ["proposalShared", "proposal_shared", "proposalSharedCount"],
     "Negotiation": ["negotiation", "negotiationCount", "negotiation_count"],
     "Decision Pending": ["decisionPending", "decision_pending", "decisionPendingCount"],
-    "Not Interested": ["notInterested", "not_interested", "notInterestedCount"]
+    "Not Interested": ["notInterested", "not_interested", "notInterestedCount"],
+    "Duplicate": ["duplicate", "duplicateLeads", "duplicate_leads", "duplicateCount"],
+    "Unassigned": ["unassigned", "unassignedLeads", "unassigned_leads", "unassignedCount"],
 }
 
 
