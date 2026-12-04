@@ -248,6 +248,8 @@ class LeadWorkflow:
         email: str = None,
         phone: str = None,
         service: str = None,
+        presales_email: str = None,
+        presales_password: str = None,
     ) -> dict:
         """Log in as Pre-Sales, add a Quick Lead, and resolve assigned BDM via allocation engine."""
         if not company_name:
@@ -260,8 +262,8 @@ class LeadWorkflow:
             fk = Faker()
             phone = fk.numerify("98########")
 
-        presales_email = os.getenv("USER_11_EMAIL") or os.getenv("EMAIL")
-        presales_pass = os.getenv("USER_11_PASSWORD") or os.getenv("PASSWORD")
+        presales_email = presales_email or os.getenv("USER_11_EMAIL") or os.getenv("EMAIL")
+        presales_pass = presales_password or os.getenv("USER_11_PASSWORD") or os.getenv("PASSWORD")
         if not presales_email or not presales_pass:
             raise ValueError("Pre-Sales credentials (USER_11_EMAIL / USER_11_PASSWORD or EMAIL / PASSWORD) not set in environment.")
 
