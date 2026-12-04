@@ -198,11 +198,32 @@ class DynamicTable:
 # Page Objects
 # ---------------------------------------------------------------------------
 
+def _dismiss_floating_overlays(page) -> None:
+    """Dismiss floating reminder cards or popovers that can cover table action cells."""
+    try:
+        for dismiss in page.locator(
+            "button:has-text('Dismiss'), .chakra-popover__close-btn, button[aria-label='Close']"
+        ).all():
+            if dismiss.is_visible():
+                dismiss.click()
+                page.wait_for_timeout(300)
+    except Exception:
+        pass
+
+
 class LeadPoolPage:
     def __init__(self, page):
         self.page = page
-        self.lead_module = self.page.locator("//a[text()='Lead']")
-        self.lead_pool_menu = self.page.locator("//a[@href='/lead-pool']")
+        self.lead_module = self.page.locator("//a[text()='Lead']").first
+        self.lead_pool_menu = self.page.locator("//a[@href='/lead-pool']").first
+
+    def search_lead(self, query: str) -> None:
+        """Search Lead Pool table by company or POC name."""
+        search_box = self.page.locator("input[placeholder*='Search'], input[type='search']").first
+        if search_box.is_visible():
+            search_box.fill(query)
+            self.page.keyboard.press("Enter")
+            self.page.wait_for_timeout(1500)
 
     def go_to_lead_pool(self):
         logger.info("Navigating to Lead Pool…")
@@ -306,13 +327,9 @@ class LeadPoolPage:
         logger.info(f"Reassigning lead for company '{company_name}' to '{bdm_name}' in Lead Pool...")
         self.go_to_lead_pool()
         self.page.wait_for_timeout(1000)
+        _dismiss_floating_overlays(self.page)
 
-        # Search for company name if search input is visible
-        search_box = self.page.locator("input[placeholder*='Search'], input[type='search']").first
-        if search_box.is_visible():
-            search_box.fill(company_name)
-            self.page.keyboard.press("Enter")
-            self.page.wait_for_timeout(1500)
+        self.search_lead(company_name)
 
         table = DynamicTable(self.page)
         row = table.find_row(column="COMPANY", value=company_name, match_partial=True)
@@ -324,17 +341,18 @@ class LeadPoolPage:
             reassign_btn = action_cell.locator("button").first
 
         reassign_btn.scroll_into_view_if_needed()
-        reassign_btn.click(force=True)
+        reassign_btn.click()
         self.page.wait_for_timeout(1000)
 
-        # Modal is section[aria-modal='true'] or [role='dialog'] with header 'Reassign Lead'
-        modal = self.page.locator("section[aria-modal='true'], [role='dialog'], .chakra-modal__content").filter(
-            has_text="Reassign Lead"
+        # Modal is section.chakra-modal__content or section[aria-modal='true'] (exclude popovers)
+        modal = self.page.locator("section.chakra-modal__content, section[aria-modal='true']").filter(
+            has_text="Reassign"
         ).first
-        if not modal.is_visible():
-            modal = self.page.locator("section[aria-modal='true'], [role='dialog'], .chakra-modal__content").first
-        
-        modal.wait_for(state="visible", timeout=10000)
+        try:
+            modal.wait_for(state="visible", timeout=10000)
+        except Exception:
+            modal = self.page.locator("section.chakra-modal__content, section[aria-modal='true']").first
+            modal.wait_for(state="visible", timeout=10000)
         logger.info("Reassign Lead modal is visible.")
 
         # Select team member from native <select>
@@ -382,6 +400,47 @@ class LeadPoolPage:
 
         logger.info(f"Lead '{company_name}' successfully reassigned to '{bdm_name}'.")
         self.page.wait_for_timeout(1500)
+
+    def _act_on_nql_in_pool(self, company_name: str, approve: bool) -> str:
+        """Search a Pending NQL lead in Lead Pool (handles masked company columns) and click Approve/Reject NQL."""
+        action_label = "Approve NQL" if approve else "Reject NQL"
+        logger.info(f"Acting '{action_label}' for '{company_name}' in Lead Pool...")
+        self.go_to_lead_pool()
+        self.page.wait_for_timeout(1000)
+        _dismiss_floating_overlays(self.page)
+
+        self.search_lead(company_name)
+        table = DynamicTable(self.page)
+        try:
+            row = table.find_row(column="COMPANY", value=company_name, match_partial=True)
+        except LookupError:
+            # Creator roles with HideContact masking show '****' in COMPANY cell; locate Pending NQL row
+            row = table.find_row(column="STATUS", value="Pending NQL", match_partial=True)
+
+        action_cell = row.get_cell("ACTION")
+        btn = action_cell.get_by_role("button", name=action_label)
+        btn.wait_for(state="visible", timeout=10000)
+        btn.click()
+
+        toast_msg = ""
+        try:
+            toast = self.page.locator(".chakra-toast, [role='status'], [role='alert']").first
+            if toast.is_visible(timeout=5000):
+                toast_msg = toast.inner_text().strip()
+                logger.info(f"Captured NQL decision toast: '{toast_msg}'")
+        except Exception:
+            pass
+
+        self.page.wait_for_timeout(1500)
+        return toast_msg
+
+    def approve_nql_in_pool(self, company_name: str) -> str:
+        """Click 'Approve NQL' on the Pending NQL row in Lead Pool."""
+        return self._act_on_nql_in_pool(company_name, approve=True)
+
+    def reject_nql_in_pool(self, company_name: str) -> str:
+        """Click 'Reject NQL' on the Pending NQL row in Lead Pool."""
+        return self._act_on_nql_in_pool(company_name, approve=False)
 
 
 class CreatedLeadPage:
@@ -474,6 +533,15 @@ class MyLeadsPage:
         self.page.wait_for_url("**/my-leads", timeout=30_000)
         self.page.wait_for_timeout(1_000)
 
+    def search_lead(self, query: str) -> None:
+        """Search My Leads table by company or POC name."""
+        _dismiss_floating_overlays(self.page)
+        search_box = self.page.locator("input[placeholder*='Search'], input[type='search']").first
+        search_box.wait_for(state="visible", timeout=15_000)
+        search_box.fill(query)
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_timeout(1_500)
+
     def _get_table(self) -> DynamicTable:
         return DynamicTable(self.page)
 
@@ -489,27 +557,24 @@ class MyLeadsPage:
         current_status = row.get_value("LEAD STATUS").strip()
         logger.info(f"Current Lead Status in My Leads: '{current_status}'")
 
-        # Dismiss any Task Reminder popover if present
-        try:
-            for dismiss in self.page.locator("button:has-text('Dismiss'), .chakra-popover__close-btn, button[aria-label='Close']").all():
-                if dismiss.is_visible():
-                    dismiss.click()
-                    self.page.wait_for_timeout(300)
-        except Exception:
-            pass
+        _dismiss_floating_overlays(self.page)
 
         action_cell = row.get_cell("ACTION")
         try:
             action_cell.scroll_into_view_if_needed()
         except Exception:
             pass
-        accept_btn = action_cell.locator("button, svg, a, div[cursor='pointer']").first
 
-        if current_status.lower() in ["assigned", "new", "reassigned"] or accept_btn.is_visible():
+        # Exclude the 'Options' menu button so already-accepted rows do not open the kebab menu as an Accept button
+        accept_trigger = action_cell.locator(
+            "button:not([aria-label='Options']):not(.chakra-menu__menu-button), "
+            "[title*='Accept' i], [aria-label*='Accept' i]"
+        ).first
+
+        if accept_trigger.count() > 0 and accept_trigger.is_visible():
             logger.info("Lead status is '%s'. Accepting lead via Accept Lead modal...", current_status)
-            if accept_btn.is_visible():
-                accept_btn.click(force=True)
-                self.page.wait_for_timeout(1000)
+            accept_trigger.click(force=True)
+            self.page.wait_for_timeout(1000)
 
             # Locate the Accept Lead modal specifically (never match popovers)
             modal = self.page.locator("section.chakra-modal__content, section[aria-modal='true']").filter(
@@ -547,49 +612,130 @@ class MyLeadsPage:
     # Update Status modal + Requirement Gathering
     # ------------------------------------------------------------------
 
-    def update_lead_status(self, lead_id: str, status_name: str):
+    def update_row_status(self, row: TableRow, status_name: str, reason: str = None, modal_screenshot_path: str = None):
         """
-        Click the LEAD STATUS cell to open the Update Status modal,
-        select the given status via the native chakra-select, and click Update.
-        Waits for the modal to close before returning.
+        Click the LEAD STATUS cell of an already-located TableRow, select status_name,
+        fill Reason * if required/provided, and submit Update Status modal.
         """
         from playwright.sync_api import expect
 
-        # ── Find row ────────────────────────────────────────────────────
-        table = DynamicTable(self.page)
-        row = table.find_row(column="LEAD ID", value=str(lead_id))
-        logger.info(f"Found Lead Row: {row.get_all_values()}")
-
-        # ── Click LEAD STATUS cell ───────────────────────────────────────
+        _dismiss_floating_overlays(self.page)
         status_cell = row.get_cell("LEAD STATUS")
         try:
             status_cell.click(timeout=5_000)
         except Exception:
             status_cell.locator("div").first.click(timeout=5_000)
 
-        # ── Wait for Update Status modal ─────────────────────────────────
-        # DOM inspection confirmed: modal is section[aria-modal='true'] with
-        # class 'chakra-modal__content', header has class 'chakra-modal__header'
-        update_status_modal = self.page.locator("section[aria-modal='true']")
+        update_status_modal = self.page.locator("section.chakra-modal__content, section[aria-modal='true']").first
         update_status_modal.wait_for(state="visible", timeout=10_000)
         logger.info("Update Status modal opened")
 
-        # ── Select status via native <select> scoped to modal ──────────────
-        # Two selects on page: page-size (10/50/100) and status — scope to modal
-        status_dropdown = self.page.locator("section[aria-modal='true'] select")
+        status_dropdown = update_status_modal.locator("select").first
         status_dropdown.select_option(label=status_name)
         logger.info(f"Selected '{status_name}'")
+        self.page.wait_for_timeout(400)
 
-        # ── Click Update ─────────────────────────────────────────────────
+        if reason:
+            reason_box = update_status_modal.locator("textarea[placeholder*='reason' i], textarea").first
+            if reason_box.is_visible():
+                reason_box.fill(reason)
+                logger.info("Filled status reason.")
+
+        if modal_screenshot_path:
+            self.page.screenshot(path=modal_screenshot_path, full_page=True)
+
         update_btn = update_status_modal.get_by_role("button", name="Update")
         expect(update_btn).to_be_enabled(timeout=5_000)
         update_btn.click()
         logger.info("Clicked Update button")
 
-        # ── Wait for modal to close ──────────────────────────────────────
         update_status_modal.wait_for(state="hidden", timeout=10_000)
         logger.info("Update Status modal closed")
-        self.page.wait_for_timeout(1_000)
+        self.page.wait_for_timeout(1_500)
+
+    def is_row_status_editable(self, row: TableRow) -> bool:
+        """Return True if clicking LEAD STATUS opens the Update Status modal; False if disabled/locked."""
+        _dismiss_floating_overlays(self.page)
+        status_cell = row.get_cell("LEAD STATUS")
+        try:
+            status_cell.click(timeout=2_000)
+        except Exception:
+            return False
+        self.page.wait_for_timeout(700)
+        modal = self.page.locator("section.chakra-modal__content, section[aria-modal='true']").filter(
+            has_text="Update Status"
+        ).first
+        if modal.is_visible():
+            cancel_btn = modal.get_by_role("button", name="Cancel")
+            if cancel_btn.is_visible():
+                cancel_btn.click()
+                modal.wait_for(state="hidden", timeout=5_000)
+            return True
+        return False
+
+    def reassign_lead_from_my_leads(
+        self,
+        company_name: str,
+        bdm_name: str = "BDM 3",
+        note: str = "Transferring lead ownership to regional BDM representative.",
+    ) -> None:
+        """
+        Reassign an active lead directly from /my-leads using 'Bulk Reassign' selection mode
+        (non-admin BDM workflow).
+        """
+        logger.info(f"Reassigning '{company_name}' from My Leads to '{bdm_name}'...")
+        self.go_to_my_leads()
+        self.search_lead(company_name)
+
+        bulk_btn = self.page.get_by_role("button", name="Bulk Reassign").first
+        bulk_btn.wait_for(state="visible", timeout=10_000)
+        bulk_btn.click()
+        self.page.wait_for_timeout(600)
+
+        row = DynamicTable(self.page).find_row(column="COMPANY", value=company_name, match_partial=True)
+        cb_input = row.row_locator.locator("input[type='checkbox']:not([disabled])").first
+        cb_input.wait_for(state="attached", timeout=10_000)
+        cb_input.locator("..").click()
+        self.page.wait_for_timeout(400)
+
+        reassign_trigger = self.page.locator("button:visible").filter(has_text="Reassign").last
+        reassign_trigger.click()
+        self.page.wait_for_timeout(800)
+
+        modal = self.page.locator("section.chakra-modal__content, section[aria-modal='true']").filter(
+            has_text="Reassign"
+        ).first
+        modal.wait_for(state="visible", timeout=10_000)
+
+        member_select = modal.locator("select").first
+        member_select.wait_for(state="visible", timeout=10_000)
+        option_texts = [opt.inner_text().strip() for opt in member_select.locator("option").all()]
+        target_opt = next((o for o in option_texts if bdm_name.lower() in o.lower()), None)
+        assert target_opt, f"Target BDM '{bdm_name}' not found in Reassign modal options: {option_texts}"
+        member_select.select_option(label=target_opt)
+
+        note_box = modal.locator("textarea").first
+        if note_box.is_visible():
+            note_box.fill(note)
+
+        modal.get_by_role("button", name="Reassign").last.click()
+        try:
+            modal.wait_for(state="hidden", timeout=10_000)
+        except Exception:
+            self.page.wait_for_timeout(2000)
+        self.page.wait_for_timeout(1500)
+        logger.info(f"Lead '{company_name}' reassigned from My Leads to '{target_opt}'.")
+
+    def update_lead_status(self, lead_id: str, status_name: str, reason: str = None):
+        """
+        Click the LEAD STATUS cell to open the Update Status modal,
+        select the given status via the native chakra-select, and click Update.
+        Waits for the modal to close before returning.
+        """
+        table = DynamicTable(self.page)
+        row = table.find_row(column="LEAD ID", value=str(lead_id))
+        logger.info(f"Found Lead Row: {row.get_all_values()}")
+        self.update_row_status(row, status_name, reason=reason)
 
     # Kept for backward compatibility — delegates to update_lead_status
     def open_update_status_modal(self, lead_id: str):
