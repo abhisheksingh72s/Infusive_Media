@@ -13,10 +13,8 @@ logger = logging.getLogger(__name__)
 EXPECTED_SOURCE_UI_HEADERS = [
     "SOURCE",
     "TOTAL LEADS",
-    "ACCEPTED",
-    "NOT ACCEPTED",
-    "REJECTED",
-    "ASSIGNED",
+    "NO ACTION TAKEN",
+    "NQL",
     "CONTACTED",
     "REQUIREMENT GATHERING",
     "PROPOSAL SHARED",
@@ -31,10 +29,8 @@ EXPECTED_SOURCE_UI_HEADERS = [
 
 EXPECTED_SOURCE_COLUMN_TOGGLES = [
     "Total Leads",
-    "Accepted",
-    "Not Accepted",
-    "Rejected",
-    "Assigned",
+    "No Action Taken",
+    "NQL",
     "Contacted",
     "Requirement Gathering",
     "Proposal Shared",
@@ -164,7 +160,7 @@ def _assert_source_export_matches_ui_table(rp: SourceWiseReportPage, exported_ro
 def test_source_wise_report_ui_layout_headers_and_grand_total(logged_in_page):
     """
     TC-SW-01 (Pure UI): Verify Source Wise Report loads (/source-wise-report),
-    toolbar controls & Columns (15/15) render, all 16 UI headers appear, and
+    toolbar controls & Columns (13/13) render, all 14 UI headers appear, and
     Grand Total row equals the column-by-column sum of visible source rows.
     """
     rp = SourceWiseReportPage(logged_in_page)
@@ -176,7 +172,7 @@ def test_source_wise_report_ui_layout_headers_and_grand_total(logged_in_page):
     assert rp.filter_btn.is_visible(), "Filter button should be visible"
     assert rp.columns_btn.is_visible(), "Columns button should be visible"
     assert rp.export_btn.is_visible(), "Export button should be visible"
-    assert "15/15" in rp.get_columns_button_text(), f"Expected 'Columns (15/15)', got '{rp.get_columns_button_text()}'"
+    assert "13/13" in rp.get_columns_button_text(), f"Expected 'Columns (13/13)', got '{rp.get_columns_button_text()}'"
 
     headers, body_rows, gt_row = _extract_raw_dom_matrix(rp)
     assert [h.upper() for h in headers] == EXPECTED_SOURCE_UI_HEADERS, f"Headers mismatch: {headers}"
@@ -251,8 +247,8 @@ def test_source_wise_report_ui_filter_popover_apply_and_reset(logged_in_page):
 @pytest.mark.login_as("Admin@infusive.com")
 def test_source_wise_report_ui_columns_show_hide(logged_in_page):
     """
-    TC-SW-04 (Pure UI): Verify 'Columns (15/15)' Show / Hide Columns popover:
-    individual toggle, 'Clear all' (0/15 leaves only SOURCE), and 'Select all' (15/15).
+    TC-SW-04 (Pure UI): Verify 'Columns (13/13)' Show / Hide Columns popover:
+    individual toggle, 'Clear all' (0/13 leaves only SOURCE), and 'Select all' (13/13).
     """
     rp = SourceWiseReportPage(logged_in_page)
     rp.navigate()
@@ -260,28 +256,28 @@ def test_source_wise_report_ui_columns_show_hide(logged_in_page):
     available_cols = rp.get_available_column_names()
     assert available_cols == EXPECTED_SOURCE_COLUMN_TOGGLES, f"Column toggles mismatch: {available_cols}"
 
-    # Uncheck 'Accepted' and 'Assigned' -> 13/15
-    rp.toggle_column("Accepted", False)
-    rp.toggle_column("Assigned", False)
+    # Uncheck 'No Action Taken' and 'NQL' -> 11/13
+    rp.toggle_column("No Action Taken", False)
+    rp.toggle_column("NQL", False)
     rp.close_columns_popover()
-    assert "13/15" in rp.get_columns_button_text()
+    assert "11/13" in rp.get_columns_button_text()
 
-    headers_13 = [h.upper() for h in rp.get_table_headers()]
-    assert headers_13[0] == "SOURCE"
-    assert "ACCEPTED" not in headers_13 and "ASSIGNED" not in headers_13
-    assert "NOT ACCEPTED" in headers_13 and "UNASSIGNED" in headers_13
-    assert len(headers_13) == 14
+    headers_11 = [h.upper() for h in rp.get_table_headers()]
+    assert headers_11[0] == "SOURCE"
+    assert "NO ACTION TAKEN" not in headers_11 and "NQL" not in headers_11
+    assert "UNASSIGNED" in headers_11
+    assert len(headers_11) == 12
 
-    # Clear all -> 0/15
+    # Clear all -> 0/13
     rp.clear_all_columns()
     rp.close_columns_popover()
-    assert "0/15" in rp.get_columns_button_text()
+    assert "0/13" in rp.get_columns_button_text()
     assert [h.upper() for h in rp.get_table_headers()] == ["SOURCE"]
 
-    # Select all -> 15/15
+    # Select all -> 13/13
     rp.select_all_columns()
     rp.close_columns_popover()
-    assert "15/15" in rp.get_columns_button_text()
+    assert "13/13" in rp.get_columns_button_text()
     headers_restored = [h.upper() for h in rp.get_table_headers()]
     assert headers_restored == EXPECTED_SOURCE_UI_HEADERS
 
@@ -347,44 +343,44 @@ def test_source_wise_report_ui_pagination_and_export(logged_in_page, tmp_path):
 def test_source_wise_report_ui_selected_columns_match_exported_file(logged_in_page, tmp_path):
     """
     TC-SW-07 (Pure UI - CORE REQUIREMENT):
-    Verify checking/unchecking columns in 'Columns (15/15)' controls BOTH:
+    Verify checking/unchecking columns in 'Columns (13/13)' controls BOTH:
       1) Columns displayed in the Source Wise UI table
       2) Columns & values included in the downloaded Export file (plus sequential 'S.No')
     """
     rp = SourceWiseReportPage(logged_in_page)
     rp.navigate()
 
-    # Case A: Uncheck 4 columns -> Columns (11/15)
+    # Case A: Uncheck 4 columns -> Columns (9/13)
     for col in ["Lost", "Not Interested", "Duplicate", "Unassigned"]:
         rp.toggle_column(col, False)
     rp.close_columns_popover()
-    assert "11/15" in rp.get_columns_button_text()
+    assert "9/13" in rp.get_columns_button_text()
 
-    dir_a = tmp_path / "case_11_of_15"
+    dir_a = tmp_path / "case_9_of_13"
     dir_a.mkdir()
     file_a = rp.click_export_and_download(dir_a)
     _assert_source_export_matches_ui_table(rp, _read_exported_rows(file_a))
 
-    # Case B: Clear all and pick only 3 metrics -> Columns (3/15)
+    # Case B: Clear all and pick only 3 metrics -> Columns (3/13)
     rp.clear_all_columns()
-    for col in ["Total Leads", "Accepted", "Won"]:
+    for col in ["Total Leads", "No Action Taken", "Won"]:
         rp.toggle_column(col, True)
     rp.close_columns_popover()
-    assert "3/15" in rp.get_columns_button_text()
-    assert [h.upper() for h in rp.get_table_headers()] == ["SOURCE", "TOTAL LEADS", "ACCEPTED", "WON"]
+    assert "3/13" in rp.get_columns_button_text()
+    assert [h.upper() for h in rp.get_table_headers()] == ["SOURCE", "TOTAL LEADS", "NO ACTION TAKEN", "WON"]
 
-    dir_b = tmp_path / "case_3_of_15"
+    dir_b = tmp_path / "case_3_of_13"
     dir_b.mkdir()
     file_b = rp.click_export_and_download(dir_b)
     _assert_source_export_matches_ui_table(rp, _read_exported_rows(file_b))
 
-    # Case C: Select all -> Columns (15/15)
+    # Case C: Select all -> Columns (13/13)
     rp.select_all_columns()
     rp.close_columns_popover()
-    assert "15/15" in rp.get_columns_button_text()
+    assert "13/13" in rp.get_columns_button_text()
     assert [h.upper() for h in rp.get_table_headers()] == EXPECTED_SOURCE_UI_HEADERS
 
-    dir_c = tmp_path / "case_15_of_15"
+    dir_c = tmp_path / "case_13_of_13"
     dir_c.mkdir()
     file_c = rp.click_export_and_download(dir_c)
     _assert_source_export_matches_ui_table(rp, _read_exported_rows(file_c))
@@ -396,7 +392,7 @@ def test_source_wise_report_ui_selected_columns_match_exported_file(logged_in_pa
 def test_source_wise_report_ui_filter_plus_column_selection_export(logged_in_page, tmp_path):
     """
     TC-SW-08 (Pure UI): Combine Source Filter ('Facebook', 'Linkedin') + Column selection
-    (Columns 3/15: 'Total Leads', 'Accepted', 'Not Accepted') and assert Exported file
+    (Columns 3/13: 'Total Leads', 'No Action Taken', 'NQL') and assert Exported file
     contains ONLY those filtered source rows, selected columns, and recalculated Grand Total.
     """
     rp = SourceWiseReportPage(logged_in_page)
@@ -408,15 +404,15 @@ def test_source_wise_report_ui_filter_plus_column_selection_export(logged_in_pag
 
     rp.apply_filter_items(selected_sources)
     rp.clear_all_columns()
-    for col in ["Total Leads", "Accepted", "Not Accepted"]:
+    for col in ["Total Leads", "No Action Taken", "NQL"]:
         rp.toggle_column(col, True)
     rp.close_columns_popover()
-    assert "3/15" in rp.get_columns_button_text()
+    assert "3/13" in rp.get_columns_button_text()
 
     headers, filtered_rows, gt_row = _extract_raw_dom_matrix(rp)
     assert len(filtered_rows) == 2
     assert {r[0] for r in filtered_rows} == set(selected_sources)
-    assert [h.upper() for h in headers] == ["SOURCE", "TOTAL LEADS", "ACCEPTED", "NOT ACCEPTED"]
+    assert [h.upper() for h in headers] == ["SOURCE", "TOTAL LEADS", "NO ACTION TAKEN", "NQL"]
     _assert_source_grand_total_matches_rows(headers, filtered_rows, gt_row)
 
     exported_file = rp.click_export_and_download(tmp_path)
@@ -460,7 +456,7 @@ def test_source_wise_report_ui_lead_details_modal_drilldown(logged_in_page):
 @pytest.mark.login_as("Admin@infusive.com")
 def test_source_wise_report_ui_clear_all_columns_export_toast_bug(logged_in_page):
     """
-    TC-SW-10 [BUG REPRODUCTION]: Uncheck all 15 columns ('Clear all' -> Columns 0/15)
+    TC-SW-10 [BUG REPRODUCTION]: Uncheck all 13 columns ('Clear all' -> Columns 0/13)
     and click 'Export' -> verify whether the warning toast displays a non-empty message.
     """
     rp = SourceWiseReportPage(logged_in_page)
@@ -468,7 +464,7 @@ def test_source_wise_report_ui_clear_all_columns_export_toast_bug(logged_in_page
 
     rp.clear_all_columns()
     rp.close_columns_popover()
-    assert "0/15" in rp.get_columns_button_text()
+    assert "0/13" in rp.get_columns_button_text()
     assert [h.upper() for h in rp.get_table_headers()] == ["SOURCE"]
 
     rp.export_btn.click()
@@ -477,6 +473,6 @@ def test_source_wise_report_ui_clear_all_columns_export_toast_bug(logged_in_page
 
     toast_text = (toast.inner_text() or "").strip()
     assert len(toast_text) > 0, (
-        "UI BUG DETECTED on Source Wise Report: Clicking 'Export' with 'Columns (0/15)' shows a blank/empty "
+        "UI BUG DETECTED on Source Wise Report: Clicking 'Export' with 'Columns (0/13)' shows a blank/empty "
         f"warning toast banner with no message text! innerHTML={toast.inner_html()}"
     )

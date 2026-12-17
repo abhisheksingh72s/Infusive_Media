@@ -236,19 +236,24 @@ def module_reports(request):
         # Global auto-dismissal for 'Invoice Due Reminder' notification card
         def _dismiss_invoice_due_handler(locator):
             try:
-                dismiss_btn = locator.locator("button:has-text('Dismiss'), button:has-text('✕'), button.css-i8y1hn, button.css-1o2np39").first
-                if dismiss_btn.is_visible():
-                    dismiss_btn.click()
-                else:
-                    locator.evaluate("el => el.remove()")
+                locator.evaluate(
+                    """card => {
+                        const btns = Array.from(card.querySelectorAll('button'));
+                        const dismissBtn = btns.find(b => b.textContent && b.textContent.includes('Dismiss'));
+                        if (dismissBtn) {
+                            dismissBtn.click();
+                        }
+                        const outer = card.closest('.css-1hyhc6u') || card;
+                        if (outer && !outer.querySelector('table')) {
+                            outer.style.setProperty('display', 'none', 'important');
+                        }
+                    }"""
+                )
             except Exception:
-                try:
-                    locator.evaluate("el => el.remove()")
-                except Exception:
-                    pass
+                pass
 
         page.add_locator_handler(
-            page.locator("div:has-text('Invoice Due Reminder'):has(button)").first,
+            page.locator("div:has-text('Invoice Due Reminder'):has(button:has-text('Dismiss'))").last,
             _dismiss_invoice_due_handler,
         )
     except Exception:

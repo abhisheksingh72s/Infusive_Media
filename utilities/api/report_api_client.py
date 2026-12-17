@@ -6,14 +6,12 @@ from utilities.api import base_api
 
 logger = logging.getLogger(__name__)
 
-# Standard UI Column Names expected on the Lead Creation Report UI
+# Standard UI Column Names expected on the Lead Creation Report UI (15 columns incl. User Name)
 UI_COLUMNS = [
     "User Name",
     "Total Leads",
-    "Accepted",
-    "Not Accepted",
-    "Rejected",
-    "Assigned",
+    "NQL",
+    "No Action Taken",
     "Contacted",
     "Requirement Gathering",
     "Proposal Shared",
@@ -30,13 +28,8 @@ UI_COLUMNS = [
 API_KEY_MAPPING = {
     "User Name": ["userName", "name", "user_name", "user", "presalesUser", "createdByName"],
     "Total Leads": ["totalLeads", "total_leads", "totalCount", "total"],
-    "Assigned": ["assignedLeads", "assigned_leads", "assignedCount", "assigned"],
-    "Accepted": ["acceptedLeads", "accepted_leads", "acceptedCount", "accepted"],
-    "Not Accepted": [
-        "notAcceptedLeads", "not_accepted_leads", "notAccepted", "not_accepted",
-        "pendingLeads", "pending_leads", "pendingCount", "pending",
-    ],
-    "Rejected": ["rejectedLeads", "rejected_leads", "rejectedCount", "rejected"],
+    "NQL": ["nql", "nqlCount", "nqlLeads"],
+    "No Action Taken": ["assigned", "assignedLeads", "assigned_leads", "assignedCount"],
     "Contacted": ["contactedLeads", "contacted_leads", "contactedCount", "contacted"],
     "Won": ["wonLeads", "won_leads", "wonCount", "won"],
     "Lost": ["lostLeads", "lost_leads", "lostCount", "lost"],

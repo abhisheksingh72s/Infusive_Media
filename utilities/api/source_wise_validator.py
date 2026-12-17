@@ -51,11 +51,9 @@ class SourceWiseValidator:
         logger.info("[PASS] All %d Source Rows strictly match API Source Filter List! : HARD ASSERTION PASSED", len(dom_source_names))
 
     METRIC_MAPPING = [
-        ("Created Leads", "createdLeads", ["totalLeads", "createdLeads", "totalCount", "total"]),
-        ("Accepted", "accepted", ["accepted", "acceptedLeads", "acceptedCount"]),
-        ("Not Accepted", "notAccepted", ["pending", "pendingLeads", "notAccepted", "notAcceptedLeads"]),
-        ("Rejected", "rejected", ["rejected", "rejectedLeads", "rejectedCount"]),
-        ("Assigned", "assigned", ["assigned", "assignedLeads", "assignedCount"]),
+        ("Total Leads", "createdLeads", ["totalLeads", "createdLeads", "totalCount", "total"]),
+        ("No Action Taken", "noActionTaken", ["assigned", "assignedLeads", "assignedCount"]),
+        ("NQL", "nql", ["nql", "nqlLeads", "nqlCount"]),
         ("Contacted", "contacted", ["contacted", "contactedLeads", "contactedCount"]),
         ("Requirement Gathering", "requirementGathering", ["requirementGathering", "reqGathering", "requirement_gathering"]),
         ("Proposal Shared", "proposalShared", ["proposalShared", "proposal_shared"]),

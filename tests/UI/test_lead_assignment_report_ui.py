@@ -87,10 +87,8 @@ def _assert_export_matches_ui_table(rp: LeadAssignmentReportPage, exported_rows:
 
 METRIC_KEYS = [
     "createdLeads",
-    "accepted",
-    "notAccepted",
-    "rejected",
-    "assigned",
+    "noActionTaken",
+    "nql",
     "contacted",
     "requirementGathering",
     "proposalShared",
@@ -340,39 +338,39 @@ def test_assignment_report_ui_sort_by_options(logged_in_page):
 @pytest.mark.login_as("Admin@infusive.com")
 def test_assignment_report_ui_columns_show_hide(logged_in_page):
     """
-    TC-AR-06 (Pure UI): Verify 'Columns (13/13)' Show/Hide popover toggles individual
+    TC-AR-06 (Pure UI): Verify 'Columns (11/11)' Show/Hide popover toggles individual
     table columns, updates badge count, Clear all hides all metrics, and Select all restores.
     """
     rp = LeadAssignmentReportPage(logged_in_page)
     rp.navigate()
 
-    assert "13/13" in rp.get_columns_button_text(), (
-        f"Expected 'Columns (13/13)', got '{rp.get_columns_button_text()}'"
+    assert "11/11" in rp.get_columns_button_text(), (
+        f"Expected 'Columns (11/11)', got '{rp.get_columns_button_text()}'"
     )
 
     rp.open_columns_popover()
-    rp.toggle_column("Rejected", should_be_checked=False)
+    rp.toggle_column("NQL", should_be_checked=False)
     rp.toggle_column("Lost", should_be_checked=False)
     rp.close_columns_popover()
 
-    assert "11/13" in rp.get_columns_button_text(), (
-        f"Expected 'Columns (11/13)', got '{rp.get_columns_button_text()}'"
+    assert "9/11" in rp.get_columns_button_text(), (
+        f"Expected 'Columns (9/11)', got '{rp.get_columns_button_text()}'"
     )
     headers_after_hide = rp.get_table_headers()
-    assert "Rejected" not in headers_after_hide
+    assert "NQL" not in headers_after_hide
     assert "Lost" not in headers_after_hide
-    assert len(headers_after_hide) == 13
+    assert len(headers_after_hide) == 11
 
     # Clear all -> only S.No & User Name remain
     rp.clear_all_columns()
     rp.close_columns_popover()
-    assert "0/13" in rp.get_columns_button_text()
+    assert "0/11" in rp.get_columns_button_text()
     assert rp.get_table_headers() == ["S.No", "User Name"]
 
-    # Select all -> all 15 headers restore
+    # Select all -> all 13 headers restore
     rp.select_all_columns()
     rp.close_columns_popover()
-    assert "13/13" in rp.get_columns_button_text()
+    assert "11/11" in rp.get_columns_button_text()
     assert rp.get_table_headers() == EXPECTED_ASSIGNMENT_HEADERS
 
 
@@ -438,7 +436,7 @@ def test_assignment_report_ui_pagination_and_export(logged_in_page, tmp_path):
         f"Unexpected export file extension: '{suggested}'"
     )
     exported_headers = _read_exported_headers(out_file)
-    assert len(exported_headers) >= 13, f"Expected exported headers, got: {exported_headers}"
+    assert len(exported_headers) >= 11, f"Expected exported headers, got: {exported_headers}"
 
 
 @pytest.mark.ui
@@ -447,32 +445,32 @@ def test_assignment_report_ui_pagination_and_export(logged_in_page, tmp_path):
 def test_assignment_report_ui_selected_columns_match_exported_file(logged_in_page, tmp_path):
     """
     TC-AR-09 (Pure UI): Verify Show / Hide Columns + Export parity for partial & restored columns:
-      1. Unchecking 4 columns -> Columns (9/13) -> UI & Export match exact 11 columns & cell data
-      2. Clear all -> Select only 2 columns (Total Leads, Won) -> Columns (2/13) -> UI & Export match exact 4 columns
-      3. Select all -> Uncheck & re-check Total Leads -> Columns (12/13) -> (13/13) restores column order in Export
+      1. Unchecking 4 columns -> Columns (7/11) -> UI & Export match exact 9 columns & cell data
+      2. Clear all -> Select only 2 columns (Total Leads, Won) -> Columns (2/11) -> UI & Export match exact 4 columns
+      3. Select all -> Uncheck & re-check Total Leads -> Columns (10/11) -> (11/11) restores column order in Export
     """
     rp = LeadAssignmentReportPage(logged_in_page)
     rp.navigate()
 
-    # 1. Partial uncheck (9/13) -> Export & cell-by-cell verify
-    hidden_cols = ["Accepted", "Rejected", "Lost", "Not Interested"]
+    # 1. Partial uncheck (7/11) -> Export & cell-by-cell verify
+    hidden_cols = ["No Action Taken", "NQL", "Lost", "Not Interested"]
     rp.open_columns_popover()
     for col in hidden_cols:
         rp.toggle_column(col, should_be_checked=False)
     rp.close_columns_popover()
-    assert "9/13" in rp.get_columns_button_text()
+    assert "7/11" in rp.get_columns_button_text()
 
     dl1 = rp.click_export_and_download()
     f1 = tmp_path / ("partial_" + dl1.suggested_filename)
     dl1.save_as(str(f1))
     _assert_export_matches_ui_table(rp, _read_exported_rows(f1))
 
-    # 2. Clear all -> Select only 2 columns (Total Leads, Won) -> Columns (2/13) -> Export & verify exact values
+    # 2. Clear all -> Select only 2 columns (Total Leads, Won) -> Columns (2/11) -> Export & verify exact values
     rp.clear_all_columns()
     rp.toggle_column("Total Leads", should_be_checked=True)
     rp.toggle_column("Won", should_be_checked=True)
     rp.close_columns_popover()
-    assert "2/13" in rp.get_columns_button_text()
+    assert "2/11" in rp.get_columns_button_text()
     assert rp.get_table_headers() == ["S.No", "User Name", "Total Leads", "Won"]
 
     dl2 = rp.click_export_and_download()
@@ -480,13 +478,13 @@ def test_assignment_report_ui_selected_columns_match_exported_file(logged_in_pag
     dl2.save_as(str(f2))
     _assert_export_matches_ui_table(rp, _read_exported_rows(f2))
 
-    # 3. Select all (13/13), then uncheck & re-check Total Leads -> verify exact order in Export
+    # 3. Select all (11/11), then uncheck & re-check Total Leads -> verify exact order in Export
     rp.select_all_columns()
     rp.toggle_column("Total Leads", should_be_checked=False)
-    assert "12/13" in rp.get_columns_button_text()
+    assert "10/11" in rp.get_columns_button_text()
     rp.toggle_column("Total Leads", should_be_checked=True)
     rp.close_columns_popover()
-    assert "13/13" in rp.get_columns_button_text()
+    assert "11/11" in rp.get_columns_button_text()
     assert rp.get_table_headers() == EXPECTED_ASSIGNMENT_HEADERS
 
     dl3 = rp.click_export_and_download()
@@ -500,7 +498,7 @@ def test_assignment_report_ui_selected_columns_match_exported_file(logged_in_pag
 @pytest.mark.login_as("Admin@infusive.com")
 def test_assignment_report_ui_clear_all_columns_export_toast_bug(logged_in_page):
     """
-    TC-AR-11 [BUG REPRODUCTION]: When all 13 metric columns are unchecked ('Clear all' -> Columns 0/13)
+    TC-AR-11 [BUG REPRODUCTION]: When all 11 metric columns are unchecked ('Clear all' -> Columns 0/11)
     and user clicks 'Export', the warning toast displayed in top-right must contain a clear
     validation message (currently fails because the Chakra warning toast renders empty text).
     """
@@ -509,7 +507,7 @@ def test_assignment_report_ui_clear_all_columns_export_toast_bug(logged_in_page)
 
     rp.clear_all_columns()
     rp.close_columns_popover()
-    assert "0/13" in rp.get_columns_button_text()
+    assert "0/11" in rp.get_columns_button_text()
     assert rp.get_table_headers() == ["S.No", "User Name"]
 
     rp.export_btn.click()
@@ -518,7 +516,7 @@ def test_assignment_report_ui_clear_all_columns_export_toast_bug(logged_in_page)
 
     toast_text = (toast.inner_text() or "").strip()
     assert len(toast_text) > 0, (
-        "UI BUG DETECTED: Clicking 'Export' with 'Columns (0/13)' shows a blank/empty "
+        "UI BUG DETECTED: Clicking 'Export' with 'Columns (0/11)' shows a blank/empty "
         f"warning toast banner with no message text! innerHTML={toast.inner_html()}"
     )
 
@@ -528,7 +526,7 @@ def test_assignment_report_ui_clear_all_columns_export_toast_bug(logged_in_page)
 @pytest.mark.login_as("Admin@infusive.com")
 def test_assignment_report_ui_search_plus_column_selection_export(logged_in_page, tmp_path):
     """
-    TC-AR-10 (Pure UI): Verify combining Search ('BDM 1') + Column selection (Columns 3/13)
+    TC-AR-10 (Pure UI): Verify combining Search ('BDM 1') + Column selection (Columns 3/11)
     exports ONLY the filtered user row(s) and ONLY the selected columns.
     """
     rp = LeadAssignmentReportPage(logged_in_page)
@@ -537,12 +535,12 @@ def test_assignment_report_ui_search_plus_column_selection_export(logged_in_page
     rp.search_by_name("BDM 1")
     rp.clear_all_columns()
     rp.toggle_column("Total Leads", should_be_checked=True)
-    rp.toggle_column("Accepted", should_be_checked=True)
+    rp.toggle_column("No Action Taken", should_be_checked=True)
     rp.toggle_column("Won", should_be_checked=True)
     rp.close_columns_popover()
 
-    assert "3/13" in rp.get_columns_button_text()
-    assert rp.get_table_headers() == ["S.No", "User Name", "Total Leads", "Accepted", "Won"]
+    assert "3/11" in rp.get_columns_button_text()
+    assert rp.get_table_headers() == ["S.No", "User Name", "Total Leads", "No Action Taken", "Won"]
 
     dl = rp.click_export_and_download()
     f_out = tmp_path / ("filtered_" + dl.suggested_filename)

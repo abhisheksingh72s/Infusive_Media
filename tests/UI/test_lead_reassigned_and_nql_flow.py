@@ -25,6 +25,7 @@ import logging
 import os
 import random
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 import requests
@@ -32,7 +33,7 @@ from dotenv import load_dotenv
 from faker import Faker
 from playwright.sync_api import Page
 
-from pages.lead_page import DynamicTable
+from pages.lead_page import DynamicTable, LeadPoolPage
 from workflows.lead.lead_workflow import LeadWorkflow
 
 load_dotenv(dotenv_path=Path(".env"), override=True)
@@ -354,3 +355,276 @@ def test_non_admin_lead_reassign_nql_and_report_e2e_flow(page: Page):
     _login_as_user(wf, tl_email, tl_pass)
     _verify_report_ui_nql(page, "assign-report", "USER NAME", "BDM 3", after_reports["assignment"], "10_report_assignment_nql")
     _verify_report_ui_nql(page, "creation-report", "USER NAME", "PreSales2", after_reports["creation"], "11_report_creation_nql")
+
+
+# ---------------------------------------------------------------------------
+# Admin Lead Pool — Reassigned Type Filter & Toolbar UI Tests
+# ---------------------------------------------------------------------------
+
+def _parse_lead_query(url: str) -> dict:
+    """Extract parsed filter JSON and search string from a /api/Lead GET URL."""
+    qs = parse_qs(urlparse(url).query)
+    raw_filter = (qs.get("filter") or ["{}"])[0]
+    return {
+        "search": (qs.get("search") or [""])[0],
+        "filter": json.loads(raw_filter),
+    }
+
+
+def _open_lead_pool_and_get_menu_id(page: Page) -> tuple[dict, str]:
+    """Navigate to /lead-pool, wait for initial /api/Lead response, and return (payload, menu_ctrl_id)."""
+    pool = LeadPoolPage(page)
+    with page.expect_response(
+        lambda r: "/api/Lead?" in r.url and r.request.method == "GET", timeout=30000
+    ) as resp_info:
+        pool.go_to_lead_pool()
+    payload = resp_info.value.json()
+    page.wait_for_timeout(1200)
+
+    btn = page.locator("button:has-text('Reassigned Type')").first
+    btn.wait_for(state="visible", timeout=15000)
+    menu_ctrl_id = btn.get_attribute("aria-controls")
+    assert menu_ctrl_id, "Expected Reassigned Type button to have aria-controls attribute."
+    return payload, menu_ctrl_id
+
+
+def _select_reassigned_type(page: Page, menu_ctrl_id: str, option_title: str) -> tuple[dict, dict, str]:
+    """Open Reassigned Type menu, select option_title, and return (api_payload, parsed_query, button_text)."""
+    menu_btn = page.locator(f"button[aria-controls='{menu_ctrl_id}']").first
+    menu_btn.click()
+    menu = page.locator(f"#{menu_ctrl_id}")
+    menu.wait_for(state="visible", timeout=5000)
+
+    option = menu.locator("[role='menuitem']").filter(has_text=option_title).first
+    option.wait_for(state="visible", timeout=5000)
+
+    with page.expect_response(
+        lambda r: "/api/Lead?" in r.url and r.request.method == "GET", timeout=20000
+    ) as resp_info:
+        option.click()
+
+    resp = resp_info.value
+    assert resp.status == 200, f"Expected HTTP 200 for '{option_title}', got {resp.status}"
+    page.wait_for_timeout(400)
+    return resp.json(), _parse_lead_query(resp.url), menu_btn.inner_text().strip()
+
+
+def _status_count(payload: dict, status_name: str) -> int:
+    """Return statusCounts entry count for the given statusName."""
+    for item in payload.get("statusCounts", []):
+        if (item.get("statusName") or "").strip().lower() == status_name.lower():
+            return int(item.get("count") or 0)
+    return 0
+
+
+def _assert_not_clipped_within(el_locator, label: str, viewport_width: int = None) -> None:
+    """Assert element text is not ellipsized/clipped and its bounding box fits cleanly."""
+    metrics = el_locator.evaluate(
+        """el => {
+            const rect = el.getBoundingClientRect();
+            const clippedChildren = [...el.querySelectorAll('span, p, div')]
+                .filter(n => n.innerText && (n.scrollWidth > n.clientWidth + 1))
+                .map(n => ({ text: n.innerText.trim(), scrollW: n.scrollWidth, clientW: n.clientWidth }));
+            const overflowingChildren = [...el.querySelectorAll('svg, span')]
+                .filter(n => {
+                    const r = n.getBoundingClientRect();
+                    return r.width > 0 && (r.right > rect.right + 1 || r.left < rect.left - 1);
+                })
+                .map(n => ({ tag: n.tagName, childRight: n.getBoundingClientRect().right, parentRight: rect.right }));
+            return {
+                text: el.innerText.trim(),
+                rect: { left: rect.left, right: rect.right, width: rect.width },
+                clippedChildren,
+                overflowingChildren,
+            };
+        }"""
+    )
+    assert not metrics["clippedChildren"], (
+        f"UI Bug: '{label}' text is truncated/clipped: {metrics['clippedChildren']}"
+    )
+    assert not metrics["overflowingChildren"], (
+        f"UI Bug: '{label}' icon/content overflows button border: {metrics['overflowingChildren']}"
+    )
+    if viewport_width is not None:
+        assert metrics["rect"]["right"] <= viewport_width, (
+            f"UI Bug: '{label}' overflows {viewport_width}px viewport right edge (right={metrics['rect']['right']:.1f})."
+        )
+
+
+@pytest.mark.ui
+@pytest.mark.regression
+def test_reassigned_type_menu_options_and_split_counts(logged_in_page):
+    """
+    Verify Reassigned Type dropdown options, ReassignType API filter behavior,
+    parentLeadId split across All / With Reassigned / Without Reassigned
+    (excluding legacy Status='Reassigned' records), and reset to All.
+    """
+    page = logged_in_page
+    initial_payload, menu_ctrl_id = _open_lead_pool_and_get_menu_id(page)
+
+    menu_btn = page.locator(f"button[aria-controls='{menu_ctrl_id}']").first
+    menu_btn.click()
+    menu = page.locator(f"#{menu_ctrl_id}")
+    menu.wait_for(state="visible", timeout=5000)
+    menu_text = menu.inner_text()
+    for expected in ("All", "With Reassigned", "Without Reassigned"):
+        assert expected in menu_text, f"Missing '{expected}' in Reassigned Type menu: {menu_text}"
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
+
+    # 1. With Reassigned (ReassignType=1)
+    with_payload, with_query, _ = _select_reassigned_type(page, menu_ctrl_id, "With Reassigned")
+    assert with_query["filter"].get("ReassignType") == 1
+    with_leads = with_payload.get("leads", [])
+    with_total = int(with_payload.get("totalCount") or 0)
+    assert with_total == len(with_leads)
+    assert all(lead.get("parentLeadId") is not None for lead in with_leads), (
+        "With Reassigned returned lead(s) with parentLeadId=None."
+    )
+    new_with_leads = [
+        l for l in with_leads if (l.get("leadStatus") or "").strip().lower() != "reassigned"
+    ]
+    assert len(new_with_leads) == (
+        _status_count(with_payload, "Assigned")
+        + _status_count(with_payload, "NQL")
+        + _status_count(with_payload, "Won")
+        + _status_count(with_payload, "New Leads")
+        + _status_count(with_payload, "Lost")
+        + _status_count(with_payload, "Not Interested")
+        + _status_count(with_payload, "Invalid")
+    )
+
+    # 2. Without Reassigned (ReassignType=2)
+    without_payload, without_query, _ = _select_reassigned_type(page, menu_ctrl_id, "Without Reassigned")
+    assert without_query["filter"].get("ReassignType") == 2
+    without_leads = without_payload.get("leads", [])
+    without_total = int(without_payload.get("totalCount") or 0)
+    assert without_total == len(without_leads)
+    assert all(lead.get("parentLeadId") is None for lead in without_leads), (
+        "Without Reassigned returned lead(s) with non-null parentLeadId."
+    )
+    new_without_leads = [
+        l for l in without_leads if (l.get("leadStatus") or "").strip().lower() != "reassigned"
+    ]
+    assert len(new_without_leads) > 0
+
+    # 3. Reset to All (ReassignType=0) and verify partition invariant: With + Without == All
+    all_payload, all_query, reset_btn_text = _select_reassigned_type(page, menu_ctrl_id, "All")
+    assert all_query["filter"].get("ReassignType") == 0
+    assert reset_btn_text == "Reassigned Type"
+    all_total = int(all_payload.get("totalCount") or 0)
+    assert all_total == int(initial_payload.get("totalCount") or 0)
+    assert with_total + without_total == all_total, (
+        f"Count split mismatch: With({with_total}) + Without({without_total}) != All({all_total})"
+    )
+
+
+@pytest.mark.ui
+@pytest.mark.regression
+def test_reassigned_type_with_search_and_status_chip(logged_in_page):
+    """
+    Verify Reassigned Type combines cleanly with Search and Status filter chips,
+    and preserves ReassignType across subsequent filter actions.
+    """
+    page = logged_in_page
+    _, menu_ctrl_id = _open_lead_pool_and_get_menu_id(page)
+
+    with_payload, _, _ = _select_reassigned_type(page, menu_ctrl_id, "With Reassigned")
+    new_with_leads = [
+        l for l in with_payload.get("leads", [])
+        if (l.get("leadStatus") or "").strip().lower() != "reassigned" and l.get("companyName")
+    ]
+    if not new_with_leads:
+        pytest.skip("No non-legacy reassigned leads available on Stage to test search combination.")
+
+    sample_company = new_with_leads[0]["companyName"].strip()
+    search_box = page.locator("input[placeholder*='Search' i]").first
+
+    with page.expect_response(
+        lambda r: "/api/Lead?" in r.url and r.request.method == "GET", timeout=20000
+    ) as resp_with:
+        search_box.fill(sample_company)
+        search_box.press("Enter")
+    with_search_payload = resp_with.value.json()
+    assert any(
+        l.get("companyName") == sample_company and l.get("parentLeadId") is not None
+        for l in with_search_payload.get("leads", [])
+    )
+
+    without_search_payload, without_q, _ = _select_reassigned_type(page, menu_ctrl_id, "Without Reassigned")
+    assert without_q["filter"].get("ReassignType") == 2
+    assert not any(
+        l.get("parentLeadId") is not None and l.get("companyName") == sample_company
+        for l in without_search_payload.get("leads", [])
+    )
+
+    with page.expect_response(
+        lambda r: "/api/Lead?" in r.url and r.request.method == "GET", timeout=20000
+    ):
+        search_box.fill("")
+        search_box.press("Enter")
+
+    with_payload_refreshed, _, _ = _select_reassigned_type(page, menu_ctrl_id, "With Reassigned")
+    assigned_expected = _status_count(with_payload_refreshed, "Assigned")
+    if assigned_expected > 0:
+        assigned_chip = next(
+            el for el in page.get_by_text("Assigned", exact=True).all()
+            if el.is_visible() and el.bounding_box()["y"] < 260
+        )
+        with page.expect_response(
+            lambda r: "/api/Lead?" in r.url and r.request.method == "GET", timeout=20000
+        ) as status_resp:
+            assigned_chip.click()
+        status_payload = status_resp.value.json()
+        status_query = _parse_lead_query(status_resp.value.url)
+        assert status_query["filter"].get("ReassignType") == 1
+        assert status_query["filter"].get("Status") == [4]
+        assert int(status_payload.get("totalCount") or 0) == assigned_expected
+        assert all(
+            (l.get("leadStatus") or "") == "Assigned" and l.get("parentLeadId") is not None
+            for l in status_payload.get("leads", [])
+        )
+
+
+@pytest.mark.ui
+@pytest.mark.bug
+def test_reassigned_type_and_sort_by_no_label_truncation_or_overflow(logged_in_page):
+    """
+    Known UI Bug Verification (1440px):
+      1. Reassigned Type selected labels ('With Reassigned', 'Without Reassigned') truncate with '...'.
+      2. Sort By long labels ('Recently Updated', 'Company Name (A-Z)') overflow chevron outside button border.
+      3. Toolbar action buttons ('Bulk Upload', 'Add Lead') clip at the right viewport edge at 1440px.
+    """
+    page = logged_in_page
+    page.set_viewport_size({"width": 1440, "height": 900})
+    _, menu_ctrl_id = _open_lead_pool_and_get_menu_id(page)
+
+    ui_bugs = []
+    menu_btn = page.locator(f"button[aria-controls='{menu_ctrl_id}']").first
+    for opt in ("With Reassigned", "Without Reassigned"):
+        _select_reassigned_type(page, menu_ctrl_id, opt)
+        try:
+            _assert_not_clipped_within(menu_btn, f"Reassigned Type -> {opt}")
+        except AssertionError as exc:
+            ui_bugs.append(str(exc))
+
+    sort_btn = page.locator("button:has-text('Latest Leads')").first
+    sort_ctrl_id = sort_btn.get_attribute("aria-controls")
+    for sort_opt in ("Recently Updated", "Company Name (A-Z)"):
+        sort_btn = page.locator(f"button[aria-controls='{sort_ctrl_id}']").first
+        sort_btn.click()
+        page.locator(f"#{sort_ctrl_id}").get_by_text(sort_opt, exact=True).click()
+        page.wait_for_timeout(400)
+        try:
+            _assert_not_clipped_within(sort_btn, f"Sort By -> {sort_opt}")
+        except AssertionError as exc:
+            ui_bugs.append(str(exc))
+
+    for action_label in ("Bulk Upload", "Add Lead"):
+        action_btn = page.locator(f"button:has-text('{action_label}')").first
+        try:
+            _assert_not_clipped_within(action_btn, action_label, viewport_width=1440)
+        except AssertionError as exc:
+            ui_bugs.append(str(exc))
+
+    assert not ui_bugs, "Detected Lead Pool toolbar/dropdown UI bugs:\n- " + "\n- ".join(ui_bugs)
