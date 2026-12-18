@@ -4,9 +4,10 @@ FROM python:3.12-slim
 # 2. Set working directory inside the container
 WORKDIR /app
 
-# 3. Prevent Python from buffering stdout/stderr and writing .pyc files
+# 3. Prevent Python from buffering stdout/stderr, writing .pyc files, and anchor Playwright browsers outside $HOME
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 # 4. Install essential OS curl/certificates/git for containerized test runner
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -20,8 +21,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
-# 6. Install Playwright Chromium and required Linux system libraries
-RUN playwright install --with-deps chromium
+# 6. Install Playwright Chromium and required Linux system libraries into shared /ms-playwright
+RUN playwright install --with-deps chromium && \
+    chmod -R a+rX /ms-playwright
 
 # 7. Copy remaining test automation code into the container
 COPY . .
