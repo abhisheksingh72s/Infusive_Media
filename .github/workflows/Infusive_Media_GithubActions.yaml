@@ -12,6 +12,7 @@ concurrency:
 env:
   ENV: stg
   HEADLESS: "True"
+  PLAYWRIGHT_BROWSERS_PATH: "/ms-playwright"
   NODE_OPTIONS: "--no-deprecation"
   NODE_NO_WARNINGS: "1"
   PYTHONWARNINGS: "ignore"
