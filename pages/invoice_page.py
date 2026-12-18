@@ -366,3 +366,43 @@ class InvoicePage:
             if confirm_btn.is_visible():
                 confirm_btn.click()
             self.page.wait_for_timeout(1000)
+
+    def open_payment_link_modal(self, invoice_no: str) -> dict:
+        """Open the 'Payment link' modal for a verified pending invoice and return modal details."""
+        logger.info(f"Opening Payment link modal for invoice: '{invoice_no}'")
+        row = self.find_invoice_row_by_number(invoice_no)
+        if not row:
+            raise ValueError(f"Invoice '{invoice_no}' not found in table.")
+
+        pay_link_btn = row.locator("button[aria-label='Payment link'], button[title='Payment link']").first
+        pay_link_btn.scroll_into_view_if_needed()
+        self.page.wait_for_timeout(300)
+        if not pay_link_btn.is_visible():
+            self.page.evaluate("document.querySelector('table')?.parentElement?.scrollBy(2000, 0)")
+            self.page.wait_for_timeout(300)
+        expect(pay_link_btn).to_be_visible(timeout=10_000)
+        pay_link_btn.click()
+
+        modal = self.page.locator("section[role='dialog']").last
+        modal.wait_for(state="visible", timeout=10_000)
+        pay_now_btn = modal.get_by_role("button", name="Pay Now").first
+        expect(pay_now_btn).to_be_visible(timeout=10_000)
+        expect(pay_now_btn).to_be_enabled(timeout=10_000)
+
+        return {
+            "invoice_no": invoice_no,
+            "modal_text": modal.inner_text().strip(),
+        }
+
+    def click_pay_now_and_capture_popup(self) -> Page:
+        """Click 'Pay Now' inside the Payment link modal and return the opened PayPal popup Page."""
+        modal = self.page.locator("section[role='dialog']").last
+        pay_now_btn = modal.get_by_role("button", name="Pay Now").first
+        expect(pay_now_btn).to_be_enabled(timeout=10_000)
+
+        with self.page.expect_popup(timeout=30_000) as popup_info:
+            pay_now_btn.click()
+        popup = popup_info.value
+        popup.wait_for_load_state("domcontentloaded", timeout=30_000)
+        logger.info(f"Opened PayPal popup URL: {popup.url}")
+        return popup
