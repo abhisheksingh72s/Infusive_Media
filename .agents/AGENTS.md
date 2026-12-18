@@ -10,3 +10,8 @@
 - **Keep Entries Short & Crisp**: In `Task / Activity`, write 2-4 concise, one-line numbered points (`1. ...` separated by `\n`, ~6-10 words each) matching `04-Dec-2026` / `05-Dec-2026` rows — never long verbose paragraphs.
 - **Multi-Project Single Row**: When multiple projects are tested on the same day, log them in **one single row** by joining `Project Name` with `&` (e.g. `Infusive Media & Bivocal Birds`, `HR Lense & Infusive Media`) and listing concise numbered points per project in `Task / Activity`.
 - **Formatting & Write Method**: Use `gsheets mutate batch -f <json>` with `"data"` so multiline `\n` bullets, `DD-MMM-YYYY` dates (e.g. `08-Dec-2026`), `HH:MM` times (`14:00`), and `100%` progress render cleanly without Windows `.cmd` `%` expansion. Use exact sheet project names (e.g. `Infusive Media`, `Bivocal Birds`).
+
+## Test Data Generation Rule (Strict Faker Only)
+- **MUST DO — Faker Only**: For ALL future test data generation — every field filled in UI forms, posted in API payloads, or composed in notes/emails/subjects (company names, POC names, emails, phone numbers, websites, remarks, project names, etc.) — MUST use `Faker` (following existing repo patterns in `tests/UI/test_company_tasks.py` / `tests/UI/test_agency.py`) to generate clean, realistic, professional business data.
+- **STRICTLY AVOID**: Never use synthetic, ugly, messy, placeholder, or QA-prefixed strings (e.g., `QADec18*`, `Test123`, `DecPoc*`, `AutoTest*`, `dummy*`, random gibberish, or inappropriate text) on Stage or Prod.
+
