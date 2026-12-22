@@ -7,15 +7,13 @@ from utilities.datepicker_helper import DatePickerHelper
 
 logger = logging.getLogger(__name__)
 
-# Standard UI Column Headers for Lead Assignment Report
+# Standard UI Column Headers for Lead Assignment Report (13 columns)
 EXPECTED_ASSIGNMENT_HEADERS = [
     "S.No",
     "User Name",
     "Total Leads",
-    "Accepted",
-    "Not Accepted",
-    "Rejected",
-    "Assigned",
+    "No Action Taken",
+    "NQL",
     "Contacted",
     "Requirement Gathering",
     "Proposal Shared",
@@ -31,10 +29,8 @@ HEADER_KEY_MAP = {
     "User Name": "userName",
     "Total Leads": "createdLeads",
     "Created Leads": "createdLeads",
-    "Accepted": "accepted",
-    "Not Accepted": "notAccepted",
-    "Rejected": "rejected",
-    "Assigned": "assigned",
+    "No Action Taken": "noActionTaken",
+    "NQL": "nql",
     "Contacted": "contacted",
     "Requirement Gathering": "requirementGathering",
     "Proposal Shared": "proposalShared",
@@ -173,8 +169,8 @@ class LeadAssignmentReportPage:
                 cell_text = (cells.nth(col_idx).text_content() or "").strip()
 
                 # Cast numeric columns to integer
-                if key in ["sNo", "createdLeads", "accepted", "notAccepted", "rejected",
-                            "assigned", "contacted", "requirementGathering", "proposalShared",
+                if key in ["sNo", "createdLeads", "noActionTaken", "nql",
+                            "contacted", "requirementGathering", "proposalShared",
                             "negotiation", "decisionPending", "won", "lost", "notInterested"]:
                     try:
                         row_dict[key] = int(cell_text.replace(",", ""))
@@ -207,8 +203,8 @@ class LeadAssignmentReportPage:
             key = HEADER_KEY_MAP.get(header_name, header_name.lower())
             cell_text = (cells.nth(col_idx).text_content() or "").strip()
 
-            if key in ["createdLeads", "accepted", "notAccepted", "rejected",
-                        "assigned", "contacted", "requirementGathering", "proposalShared",
+            if key in ["createdLeads", "noActionTaken", "nql",
+                        "contacted", "requirementGathering", "proposalShared",
                         "negotiation", "decisionPending", "won", "lost", "notInterested"]:
                 try:
                     total_dict[key] = int(cell_text.replace(",", ""))

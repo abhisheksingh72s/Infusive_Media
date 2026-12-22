@@ -191,7 +191,7 @@ class TestLeadCreationReport:
 def test_creation_report_ui_layout_headers_and_grand_total(logged_in_page):
     """
     TC-CR-01 (Pure UI): Verify Lead Creation Report loads via UI (/creation-report),
-    toolbar controls & Columns (15/15) headers render, S.No is sequential, and
+    toolbar controls & Columns (13/13) headers render, S.No is sequential, and
     Grand Total equals the column sum of all visible rows.
     """
     rp = LeadCreationReportPage(logged_in_page)
@@ -205,10 +205,10 @@ def test_creation_report_ui_layout_headers_and_grand_total(logged_in_page):
     assert rp.sort_by_btn.is_visible(), "Sort By button should be visible"
     assert rp.columns_btn.is_visible(), "Columns button should be visible"
     assert rp.export_btn.is_visible(), "Export button should be visible"
-    assert "15/15" in rp.get_columns_button_text(), f"Expected 'Columns (15/15)', got '{rp.get_columns_button_text()}'"
+    assert "13/13" in rp.get_columns_button_text(), f"Expected 'Columns (13/13)', got '{rp.get_columns_button_text()}'"
 
     headers, body_rows, gt_row = _extract_raw_dom_matrix(rp)
-    assert len(headers) == 17, f"Expected 17 headers (S.No, User Name + 15 metrics), got {len(headers)}: {headers}"
+    assert len(headers) == 15, f"Expected 15 headers (S.No, User Name + 13 metrics), got {len(headers)}: {headers}"
     assert len(body_rows) > 0, "Creation Report should have at least 1 user row"
 
     for idx, row in enumerate(body_rows, start=1):
@@ -358,35 +358,35 @@ def test_creation_report_ui_sort_by_options(logged_in_page):
 @pytest.mark.login_as("Admin@infusive.com")
 def test_creation_report_ui_columns_show_hide(logged_in_page):
     """
-    TC-CR-06 (Pure UI): Verify Columns (15/15) toggle hides/shows individual columns,
-    Clear all yields Columns (0/15) with ['S.No', 'User Name'], and Select all restores 15/15.
+    TC-CR-06 (Pure UI): Verify Columns (13/13) toggle hides/shows individual columns,
+    Clear all yields Columns (0/13) with ['S.No', 'User Name'], and Select all restores 13/13.
     """
     rp = LeadCreationReportPage(logged_in_page)
     rp.navigate()
 
-    assert "15/15" in rp.get_columns_button_text()
+    assert "13/13" in rp.get_columns_button_text()
     rp.open_columns_popover()
     col_names = rp.get_available_column_names()
-    assert len(col_names) == 15, f"Expected 15 column checkboxes, got {len(col_names)}: {col_names}"
+    assert len(col_names) == 13, f"Expected 13 column checkboxes, got {len(col_names)}: {col_names}"
 
     rp.toggle_column(col_names[2], should_be_checked=False)
     rp.toggle_column(col_names[4], should_be_checked=False)
     rp.close_columns_popover()
-    assert "13/15" in rp.get_columns_button_text()
+    assert "11/13" in rp.get_columns_button_text()
     headers_after = rp.get_table_headers()
-    assert len(headers_after) == 15
+    assert len(headers_after) == 13
     assert col_names[2].upper() not in [h.upper() for h in headers_after]
     assert col_names[4].upper() not in [h.upper() for h in headers_after]
 
     rp.clear_all_columns()
     rp.close_columns_popover()
-    assert "0/15" in rp.get_columns_button_text()
+    assert "0/13" in rp.get_columns_button_text()
     assert [h.upper() for h in rp.get_table_headers()] == ["S.NO", "USER NAME"]
 
     rp.select_all_columns()
     rp.close_columns_popover()
-    assert "15/15" in rp.get_columns_button_text()
-    assert len(rp.get_table_headers()) == 17
+    assert "13/13" in rp.get_columns_button_text()
+    assert len(rp.get_table_headers()) == 15
 
 
 @pytest.mark.ui
@@ -418,7 +418,7 @@ def test_creation_report_ui_date_range_filter(logged_in_page):
 def test_creation_report_ui_pagination_and_export(logged_in_page, tmp_path):
     """
     TC-CR-08 (Pure UI): Verify page size selector (50/100/200/500), Prev/Next disabled state,
-    and full 15/15 Export file matching UI table.
+    and full 13/13 Export file matching UI table.
     """
     rp = LeadCreationReportPage(logged_in_page)
     rp.navigate()
@@ -442,48 +442,48 @@ def test_creation_report_ui_pagination_and_export(logged_in_page, tmp_path):
 @pytest.mark.login_as("Admin@infusive.com")
 def test_creation_report_ui_selected_columns_match_exported_file(logged_in_page, tmp_path):
     """
-    TC-CR-09 (Pure UI): Verify Columns (15/15) selection strictly controls exported CSV/XLSX:
-      1. Unchecking 4 columns -> Columns (11/15) -> UI & Export match exact 13 headers & cell data
-      2. Clear all -> Select 2 columns -> Columns (2/15) -> UI & Export match exact 4 headers & data
-      3. Select all -> Uncheck & re-check 1 column (14/15 -> 15/15) -> restores full order in Export
+    TC-CR-09 (Pure UI): Verify Columns (13/13) selection strictly controls exported CSV/XLSX:
+      1. Unchecking 4 columns -> Columns (9/13) -> UI & Export match exact 11 headers & cell data
+      2. Clear all -> Select 2 columns -> Columns (2/13) -> UI & Export match exact 4 headers & data
+      3. Select all -> Uncheck & re-check 1 column (12/13 -> 13/13) -> restores full order in Export
     """
     rp = LeadCreationReportPage(logged_in_page)
     rp.navigate()
 
     rp.open_columns_popover()
     all_cols = rp.get_available_column_names()
-    assert len(all_cols) == 15
+    assert len(all_cols) == 13
 
-    # 1. Partial uncheck (11/15)
+    # 1. Partial uncheck (9/13)
     for col in all_cols[-4:]:
         rp.toggle_column(col, should_be_checked=False)
     rp.close_columns_popover()
-    assert "11/15" in rp.get_columns_button_text()
+    assert "9/13" in rp.get_columns_button_text()
 
     dl1 = rp.click_export_and_download()
     f1 = tmp_path / ("cr_partial_" + dl1.suggested_filename)
     dl1.save_as(str(f1))
     _assert_creation_export_matches_ui_table(rp, _read_exported_rows(f1))
 
-    # 2. Clear all -> Select 2 columns (2/15)
+    # 2. Clear all -> Select 2 columns (2/13)
     rp.clear_all_columns()
     rp.toggle_column(all_cols[0], should_be_checked=True)
     rp.toggle_column(all_cols[-1], should_be_checked=True)
     rp.close_columns_popover()
-    assert "2/15" in rp.get_columns_button_text()
+    assert "2/13" in rp.get_columns_button_text()
 
     dl2 = rp.click_export_and_download()
     f2 = tmp_path / ("cr_two_" + dl2.suggested_filename)
     dl2.save_as(str(f2))
     _assert_creation_export_matches_ui_table(rp, _read_exported_rows(f2))
 
-    # 3. Select all -> uncheck & re-check first column (14/15 -> 15/15)
+    # 3. Select all -> uncheck & re-check first column (12/13 -> 13/13)
     rp.select_all_columns()
     rp.toggle_column(all_cols[0], should_be_checked=False)
-    assert "14/15" in rp.get_columns_button_text()
+    assert "12/13" in rp.get_columns_button_text()
     rp.toggle_column(all_cols[0], should_be_checked=True)
     rp.close_columns_popover()
-    assert "15/15" in rp.get_columns_button_text()
+    assert "13/13" in rp.get_columns_button_text()
 
     dl3 = rp.click_export_and_download()
     f3 = tmp_path / ("cr_all_" + dl3.suggested_filename)
@@ -496,7 +496,7 @@ def test_creation_report_ui_selected_columns_match_exported_file(logged_in_page,
 @pytest.mark.login_as("Admin@infusive.com")
 def test_creation_report_ui_search_plus_column_selection_export(logged_in_page, tmp_path):
     """
-    TC-CR-10 (Pure UI): Verify combining Search + Column selection (Columns 3/15)
+    TC-CR-10 (Pure UI): Verify combining Search + Column selection (Columns 3/13)
     exports ONLY the filtered user row(s) and ONLY the selected columns.
     """
     rp = LeadCreationReportPage(logged_in_page)
@@ -509,13 +509,15 @@ def test_creation_report_ui_search_plus_column_selection_export(logged_in_page, 
     )
 
     rp.search_by_name(target_user)
-    rp.open_columns_popover()
+    rp.open_columns_popover ()
     all_cols = rp.get_available_column_names()
     rp.clear_all_columns()
     for col in all_cols[:3]:
         rp.toggle_column(col, should_be_checked=True)
     rp.close_columns_popover()
-    assert "3/15" in rp.get_columns_button_text()
+    assert "3/13" in rp.get_columns_button_text()
+
+    
 
     dl = rp.click_export_and_download()
     f_out = tmp_path / ("cr_filtered_" + dl.suggested_filename)
@@ -528,7 +530,7 @@ def test_creation_report_ui_search_plus_column_selection_export(logged_in_page, 
 @pytest.mark.login_as("Admin@infusive.com")
 def test_creation_report_ui_clear_all_columns_export_toast_bug(logged_in_page):
     """
-    TC-CR-11 [BUG REPRODUCTION]: When all 15 metric columns are unchecked ('Clear all' -> Columns 0/15)
+    TC-CR-11 [BUG REPRODUCTION]: When all 13 metric columns are unchecked ('Clear all' -> Columns 0/13)
     and user clicks 'Export', verify whether a warning toast appears with non-empty message text.
     """
     rp = LeadCreationReportPage(logged_in_page)
@@ -536,7 +538,7 @@ def test_creation_report_ui_clear_all_columns_export_toast_bug(logged_in_page):
 
     rp.clear_all_columns()
     rp.close_columns_popover()
-    assert "0/15" in rp.get_columns_button_text()
+    assert "0/13" in rp.get_columns_button_text()
     assert [h.upper() for h in rp.get_table_headers()] == ["S.NO", "USER NAME"]
 
     rp.export_btn.click()
@@ -545,6 +547,39 @@ def test_creation_report_ui_clear_all_columns_export_toast_bug(logged_in_page):
 
     toast_text = (toast.inner_text() or "").strip()
     assert len(toast_text) > 0, (
-        "UI BUG DETECTED on Creation Report: Clicking 'Export' with 'Columns (0/15)' shows a blank/empty "
+        "UI BUG DETECTED on Creation Report: Clicking 'Export' with 'Columns (0/13)' shows a blank/empty "
         f"warning toast banner with no message text! innerHTML={toast.inner_html()}"
     )
+
+
+@pytest.mark.ui
+@pytest.mark.bug
+@pytest.mark.login_as("Admin@infusive.com")
+def test_creation_report_ui_toolbar_no_clipping_at_1440px(logged_in_page):
+    """
+    TC-CR-12 [BUG REPRODUCTION - 1440px]: Verify toolbar controls ('Columns', 'Export',
+    'Sort By') and inputs ('Select Date Range') stay within 1440px viewport without clipping.
+    """
+    logged_in_page.set_viewport_size({"width": 1440, "height": 900})
+    rp = LeadCreationReportPage(logged_in_page)
+    rp.navigate()
+
+    ui_bugs = []
+    for label, loc in [
+        ("Columns", rp.columns_btn),
+        ("Export", rp.export_btn),
+        ("Sort By", rp.sort_by_btn),
+    ]:
+        box = loc.bounding_box()
+        if box and box["x"] + box["width"] > 1440:
+            ui_bugs.append(
+                f"'{label}' overflows 1440px viewport right edge (left={box['x']:.1f}, right={box['x'] + box['width']:.1f})"
+            )
+
+    date_overflow = rp.date_range_input.evaluate(
+        "el => el.scrollWidth > el.clientWidth + 1 ? {scrollW: el.scrollWidth, clientW: el.clientWidth} : null"
+    )
+    if date_overflow:
+        ui_bugs.append(f"'Select Date Range' placeholder clipped: {date_overflow}")
+
+    assert not ui_bugs, "Detected Creation Report UI bugs at 1440px:\n- " + "\n- ".join(ui_bugs)

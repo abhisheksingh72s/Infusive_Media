@@ -7,14 +7,12 @@ from utilities.datepicker_helper import DatePickerHelper
 
 logger = logging.getLogger(__name__)
 
-# Standard UI Column Headers for Source Wise Report (16 columns)
+# Standard UI Column Headers for Source Wise Report (14 columns)
 EXPECTED_SOURCE_WISE_HEADERS = [
     "Source",
-    "Created Leads",
-    "Accepted",
-    "Not Accepted",
-    "Rejected",
-    "Assigned",
+    "Total Leads",
+    "No Action Taken",
+    "NQL",
     "Contacted",
     "Requirement Gathering",
     "Proposal Shared",
@@ -29,11 +27,10 @@ EXPECTED_SOURCE_WISE_HEADERS = [
 
 HEADER_KEY_MAP = {
     "Source": "sourceName",
+    "Total Leads": "createdLeads",
     "Created Leads": "createdLeads",
-    "Accepted": "accepted",
-    "Not Accepted": "notAccepted",
-    "Rejected": "rejected",
-    "Assigned": "assigned",
+    "No Action Taken": "noActionTaken",
+    "NQL": "nql",
     "Contacted": "contacted",
     "Requirement Gathering": "requirementGathering",
     "Proposal Shared": "proposalShared",
@@ -203,8 +200,8 @@ class SourceWiseReportPage:
                 key = HEADER_KEY_MAP.get(header_name, header_name.lower())
                 cell_text = (cells.nth(col_idx).text_content() or "").strip()
 
-                if key in ["createdLeads", "accepted", "notAccepted", "rejected",
-                            "assigned", "contacted", "requirementGathering", "proposalShared",
+                if key in ["createdLeads", "noActionTaken", "nql",
+                            "contacted", "requirementGathering", "proposalShared",
                             "negotiation", "decisionPending", "won", "lost", "notInterested",
                             "duplicate", "unassigned"]:
                     try:
@@ -238,8 +235,8 @@ class SourceWiseReportPage:
             key = HEADER_KEY_MAP.get(header_name, header_name.lower())
             cell_text = (cells.nth(col_idx).text_content() or "").strip()
 
-            if key in ["createdLeads", "accepted", "notAccepted", "rejected",
-                        "assigned", "contacted", "requirementGathering", "proposalShared",
+            if key in ["createdLeads", "noActionTaken", "nql",
+                        "contacted", "requirementGathering", "proposalShared",
                         "negotiation", "decisionPending", "won", "lost", "notInterested",
                         "duplicate", "unassigned"]:
                 try:

@@ -255,6 +255,7 @@ class AgencyPage:
         self.page.locator("tbody tr").first.wait_for(timeout=15000)
         
         target_row = None
+        
         if agency_name:
             rows = self.page.locator("tbody tr").all()
             for r in rows:
@@ -326,7 +327,7 @@ class AgencyPage:
             self.page.get_by_role("textbox", name="Email"),
             self.page.get_by_placeholder("Enter Email"),
             self.page.get_by_placeholder("Enter POC Email"),
-            self.page.locator("input[name*='email']")
+            self.page.locator("input[name*='email']") 
         ]:
             try:
                 if sel.first.is_visible(timeout=1000):

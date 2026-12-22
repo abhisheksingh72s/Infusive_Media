@@ -4,15 +4,13 @@ from typing import Any, Dict, List
 
 logger = logging.getLogger(__name__)
 
-# Expected UI Headers
+# Expected UI Headers (15 columns)
 EXPECTED_HEADERS = [
     "S.NO",
     "USER NAME",
     "TOTAL LEADS",
-    "ACCEPTED",
-    "NOT ACCEPTED",
-    "REJECTED",
-    "ASSIGNED",
+    "NQL",
+    "NO ACTION TAKEN",
     "CONTACTED",
     "REQUIREMENT GATHERING",
     "PROPOSAL SHARED",
@@ -30,11 +28,8 @@ HEADER_TO_JSON_KEY = {
     "S.NO": "sNo",
     "USER NAME": "userName",
     "TOTAL LEADS": "totalLeads",
-    "ACCEPTED": "accepted",
-    "NOT ACCEPTED": "notAccepted",
-    "PENDING": "pending",
-    "REJECTED": "rejected",
-    "ASSIGNED": "assigned",
+    "NQL": "nql",
+    "NO ACTION TAKEN": "noActionTaken",
     "CONTACTED": "contacted",
     "REQUIREMENT GATHERING": "requirementGathering",
     "PROPOSAL SHARED": "proposalShared",
