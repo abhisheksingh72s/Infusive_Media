@@ -255,6 +255,7 @@ class AgencyPage:
         self.page.locator("tbody tr").first.wait_for(timeout=15000)
         
         target_row = None
+        
         if agency_name:
             rows = self.page.locator("tbody tr").all()
             for r in rows:
