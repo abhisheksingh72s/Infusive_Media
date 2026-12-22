@@ -228,3 +228,45 @@ def test_e2e_lead_won_to_recurring_invoice_chain(page: Page, company_count: int,
             print(f"  Invoice #{idx}:   {inv.get('invoice_no')} | Amount: {inv.get('amount_usd') or inv.get('amount_inr')} | Status: {inv.get('status')}")
         print("=" * 60 + "\n")
 
+        # -------------------------------------------------------------------------
+        # Phase 8: BDM verifies the FIRST recurring invoice
+        # -------------------------------------------------------------------------
+        bdm_email = os.environ.get("BDM_EMAIL")
+        bdm_pass = os.environ.get("BDM_PASSWORD")
+        if bdm_email and bdm_pass:
+            lead_flow.login_page.logout()
+            lead_flow.login_page.login(bdm_email, bdm_pass)
+            lead_flow.login_page.wait_for_dashboard()
+            first_bdm_result = invoice_flow.inspect_invoice_as_bdm(
+                company_name=company_name,
+                row_index=0,
+                screenshot_prefix=f"phase8_bdm_inv1_{c_idx}",
+                shots_dir=str(shots_dir),
+                try_verify=True,
+            )
+            print(f"[PHASE 8] BDM 1st Invoice buttons: {first_bdm_result['visible_buttons']} | verified={first_bdm_result['verified']}")
+
+            # -------------------------------------------------------------------------
+            # Phase 9: Trigger Scheduler again for subsequent recurring invoice
+            # -------------------------------------------------------------------------
+            scheduler_flow.trigger_scheduler_job(
+                project_id=plan.get("project_id"),
+                config_id=plan.get("config_id"),
+                date_str=plan.get("today_str"),
+            )
+            page.screenshot(path=str(shots_dir / f"phase9_after_second_trigger_{c_idx}.png"))
+
+            # -------------------------------------------------------------------------
+            # Phase 10: BDM inspects LATER recurring invoice (read-only + download check)
+            # -------------------------------------------------------------------------
+            second_bdm_result = invoice_flow.inspect_invoice_as_bdm(
+                company_name=company_name,
+                row_index=0,
+                screenshot_prefix=f"phase10_bdm_inv2_{c_idx}",
+                shots_dir=str(shots_dir),
+                try_verify=False,
+            )
+            print(f"[PHASE 10] BDM Later Invoice buttons: {second_bdm_result['visible_buttons']}")
+        else:
+            print("[SKIP] BDM_EMAIL / BDM_PASSWORD not set in environment; skipping Phases 8-10.")
+
