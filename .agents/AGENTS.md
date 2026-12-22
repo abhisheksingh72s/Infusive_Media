@@ -8,9 +8,9 @@
 - For updating Infusive Media defects, test results, or latest-run statuses, **only** use the spreadsheet documented in `docs/google_sheets_metadata.md`:
   - **Title**: `Infusive Media Defect Register`
   - **Spreadsheet ID**: `1OmXfbzcwkipSp_3469NONBVHRQ9_RdYf0LzGuco7N5U`
-  - **Tab**: `Company Document` (`gid=1932341161`)
+  - **Tabs**: `Defect` (`gid=1932341161`), `Summary` (`gid=1884632373`), plus per-module test case tabs (`Dashboard`, `Companies`, `Leads`, `Customers`, `Projects`, `Task Management`, `Billing & Invoices`, `Reports`, `Admin Control`, `Masters & Settings`)
 - Do **not** access or modify spreadsheets belonging to other projects unless the user explicitly asks for them.
-- Read `docs/google_sheets_metadata.md` for the exact column schema (`A:Q`) and update rules before writing.
+- Read `docs/google_sheets_metadata.md` for the exact column schema (`A:R`) and update rules before writing.
 ## Daily QA Task Sheet Format Rule
 - **Target Sheet**: `Daily Developer Wise Sheet` (`1Ag5pKWvisx250lTdon8HyEDraJNzlfWlTtyD6VNWgUM`), tab `Abhishek QA`.
 - **Always Read First**: Read recent rows in `Abhishek QA` before writing to match existing style and find the exact next row.
