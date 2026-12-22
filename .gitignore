@@ -59,3 +59,5 @@ invoice_mockups/
 mockups/
 
 core/auth/credentials/
+scratch/
+debug.log

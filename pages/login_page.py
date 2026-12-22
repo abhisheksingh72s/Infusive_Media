@@ -95,9 +95,9 @@ class LoginPage:
             base = base.rstrip("/") + "/login"
         self.page.goto(base, wait_until="domcontentloaded")
         self.page.wait_for_url("**/login", timeout=15000)
-        self.page.reload()
+        self.page.reload(wait_until="domcontentloaded")
         self.page.wait_for_url("**/login", timeout=15000)
-        self.page.get_by_role("textbox", name="Email").wait_for(state="visible", timeout=10000)
+        self.page.get_by_role("textbox", name="Email").wait_for(state="visible", timeout=30000)
 
     def is_login_rejected(self) -> bool:
         """Verify login attempt is rejected via error toast or message while remaining on login page."""
