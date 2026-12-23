@@ -13,6 +13,9 @@
 - Do **not** access or modify spreadsheets belonging to other projects unless the user explicitly asks for them.
 - **Always check `sheets_get_metadata` and `sheets_get_tables` before writing:** never create redundant tabs, and if new rows exceed a table's range, expand it with `sheets_update_table` first.
 - Read `docs/google_sheets_metadata.md` for the exact table IDs, column schema, dropdown values (`Pass`/`Fail`/`Blocked`/`Not Executed`), and update rules before writing.
+  - **Tabs**: `Defect` (`gid=1932341161`), `Summary` (`gid=1884632373`), plus per-module test case tabs (`Dashboard`, `Companies`, `Leads`, `Customers`, `Projects`, `Task Management`, `Billing & Invoices`, `Reports`, `Admin Control`, `Masters & Settings`)
+- Do **not** access or modify spreadsheets belonging to other projects unless the user explicitly asks for them.
+- Read `docs/google_sheets_metadata.md` for the exact column schema (`A:R`) and update rules before writing.
 ## Daily QA Task Sheet Format Rule
 - **Target Sheet**: `Daily Developer Wise Sheet` (`1Ag5pKWvisx250lTdon8HyEDraJNzlfWlTtyD6VNWgUM`), tab `Abhishek QA`.
 - **Always Read First**: Read recent rows in `Abhishek QA` before writing to match existing style and find the exact next row.
