@@ -80,68 +80,78 @@ class InvoiceWorkflow:
         try_verify: bool = False,
     ) -> dict:
         """
-        Navigate to /invoice-list-page as BDM, search company, capture ledger & detail screenshots,
-        log all visible action buttons, and optionally click Verify if present.
+        Navigate to /my-project -> Project Detail -> Billing & Invoices -> Invoices as BDM,
+        capture screenshots, log all visible action buttons, and optionally click Verify if present.
         """
         import pathlib
 
         out_dir = pathlib.Path(shots_dir)
         out_dir.mkdir(exist_ok=True)
 
-        self.invoice_page.go_to_invoices()
-        self.page.wait_for_timeout(1000)
-        self.invoice_page.search_invoices(company_name)
-        self.page.wait_for_timeout(1500)
+        base_url = self.invoice_page.get_base_url()
+        self.page.goto(f"{base_url}/my-project", wait_until="domcontentloaded", timeout=30000)
 
+        project_row = self.page.get_by_role("row").filter(has_text=company_name)
+        project_row.wait_for(state="visible", timeout=20000)
+        project_link = project_row.get_by_role("link").filter(has_text=company_name)
+        if project_link.count() > 0:
+            project_link.click()
+        else:
+            project_row.get_by_role("cell").filter(has_text=company_name).click()
+
+        billing_tab = self.page.get_by_role("tab", name="Billing & Invoices")
+        billing_tab.wait_for(state="visible", timeout=20000)
+        billing_tab.click()
+
+        invoices_subtab = self.page.get_by_role("tab", name="Invoices").or_(
+            self.page.get_by_role("button", name="Invoices", exact=True)
+        )
+        invoices_subtab.wait_for(state="visible", timeout=20000)
+        invoices_subtab.click()
+
+        rows = self.page.locator("table tbody tr")
+        rows.first.wait_for(state="visible", timeout=20000)
         self.page.screenshot(path=str(out_dir / f"{screenshot_prefix}_ledger.png"))
 
-        rows = self.invoice_page.get_table_rows()
         row_count = rows.count()
         assert row_count > row_index, (
             f"Expected invoice row index {row_index} for '{company_name}', found {row_count}"
         )
 
-        row_data = self.invoice_page.get_invoice_row_data(row_index)
         target_row = rows.nth(row_index)
-        view_btn = target_row.locator(
-            "a, button:has-text('View'), button[aria-label*='view' i], button[title*='View' i]"
-        ).first
-        if view_btn.count() > 0 and view_btn.is_visible():
-            view_btn.click()
-            self.page.wait_for_timeout(2000)
-        else:
-            target_row.click()
-            self.page.wait_for_timeout(2000)
-
+        row_data = {"raw": target_row.inner_text().replace("\n", " | ").strip()}
         self.page.screenshot(path=str(out_dir / f"{screenshot_prefix}_detail.png"))
 
         visible_buttons = [
-            b.inner_text().strip()
-            for b in self.page.locator("button:visible").all()
-            if b.inner_text().strip()
+            (b.inner_text().strip() or b.get_attribute("aria-label") or b.get_attribute("title") or "")
+            for b in target_row.get_by_role("button").all()
+            if (b.inner_text().strip() or b.get_attribute("aria-label") or b.get_attribute("title"))
         ]
         logger.info(
-            f"[BDM INSPECT] {screenshot_prefix} | Row: {row_data.get('invoice_no')} | "
-            f"Status: {row_data.get('status')} | Buttons: {visible_buttons}"
+            f"[BDM INSPECT] {screenshot_prefix} | Row: {row_data.get('raw')[:120]} | "
+            f"Buttons: {visible_buttons}"
         )
 
         verified = False
         if try_verify:
-            verify_btn = self.page.locator("button:has-text('Verify')").first
+            verify_btn = target_row.get_by_role("button", name="Verify invoice").or_(
+                target_row.get_by_role("button", name="Verify")
+            )
             if verify_btn.count() > 0 and verify_btn.is_visible():
                 verify_btn.click()
-                self.page.wait_for_timeout(1500)
-                confirm_btn = self.page.locator(
-                    "button:has-text('Confirm'), button:has-text('Yes'), button:has-text('Submit')"
-                ).first
+                confirm_btn = self.page.get_by_role("dialog").get_by_role(
+                    "button", name="Confirm"
+                ).or_(
+                    self.page.get_by_role("dialog").get_by_role("button", name="Verify")
+                )
                 if confirm_btn.count() > 0 and confirm_btn.is_visible():
                     confirm_btn.click()
-                    self.page.wait_for_timeout(2000)
+                    self.page.get_by_role("dialog").wait_for(state="hidden", timeout=15000)
                 verified = True
                 self.page.screenshot(path=str(out_dir / f"{screenshot_prefix}_after_verify.png"))
-                logger.info(f"[BDM INSPECT] Clicked Verify on {row_data.get('invoice_no')}")
+                logger.info(f"[BDM INSPECT] Clicked Verify on {row_data.get('raw')[:80]}")
             else:
-                logger.info(f"[BDM INSPECT] Verify button NOT visible on {row_data.get('invoice_no')}")
+                logger.info(f"[BDM INSPECT] Verify button NOT visible on {row_data.get('raw')[:80]}")
 
         return {
             "row_data": row_data,

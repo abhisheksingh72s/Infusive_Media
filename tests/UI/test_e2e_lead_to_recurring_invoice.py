@@ -16,6 +16,7 @@ import pytest
 from playwright.sync_api import Page
 
 from datetime import datetime
+from faker import Faker
 from pages.company_page import CompanyPage
 from workflows.lead import LeadWorkflow
 from workflows.project import (
@@ -62,10 +63,10 @@ def test_e2e_lead_won_to_recurring_invoice_chain(page: Page, company_count: int,
         budget = client_def["pocs"][0]["budget"]
         service = client_def["pocs"][0]["service"]
 
-        timestamp = datetime.now().strftime("%d%H%M%S")
-        company_name = f"{initial} Global {timestamp}_{c_idx}"
-        company_email = f"contact+{initial.lower()}_{timestamp}@tekinspirations.com"
-        company_phone = f"98{timestamp[:6]}{c_idx:02d}"
+        fake = Faker()
+        company_name = fake.company()
+        company_email = fake.company_email()
+        company_phone = fake.numerify("98########")
 
         print("\n" + "=" * 70)
         print(f"PROCESSING PIPELINE [{c_idx}/{company_count}]: {company_name} ({country})")
@@ -107,10 +108,9 @@ def test_e2e_lead_won_to_recurring_invoice_chain(page: Page, company_count: int,
                     if p_idx > 0:
                         company_page.click_add_more_poc_button(expected_next_index=p_idx)
 
-                    poc_num_word = WORD_NUMBERS[p_idx] if p_idx < len(WORD_NUMBERS) else str(p_idx + 1)
-                    poc_name = f"{initial} POC {poc_num_word}"
-                    poc_email = f"qa.tekinspirations+{initial.lower()}_{p_idx}_{timestamp}@gmail.com"
-                    poc_phone = f"97{timestamp[:6]}{p_idx:02d}"
+                    poc_name = fake.name()
+                    poc_email = fake.company_email()
+                    poc_phone = fake.numerify("97########")
 
                     company_page.fill_add_new_poc_form(
                         name=poc_name,
