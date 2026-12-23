@@ -18,6 +18,23 @@ class ProjectBillingWorkflow:
         self.page = page
         self.project_page = ProjectPage(page)
 
+    def _ensure_billing_entity_selected(self) -> None:
+        """Select the required Billing Entity ('Company *') dropdown if it still shows 'Select company'."""
+        btn = self.page.get_by_role("button", name="Select company")
+        if btn.count() > 0 and btn.is_visible():
+            logger.info("Selecting required Billing Entity ('Company *')...")
+            btn.click()
+            options = self.page.get_by_role("menuitem").or_(self.page.get_by_role("option"))
+            preferred = options.filter(has_text="INFUSIVE")
+            if preferred.count() > 0:
+                preferred.first.wait_for(state="visible", timeout=5000)
+                preferred.first.click()
+                logger.info("Selected Billing Entity: INFUSIVE")
+                return
+            options.first.wait_for(state="visible", timeout=5000)
+            logger.info(f"Selected Billing Entity: {options.first.inner_text().strip()}")
+            options.first.click()
+
     def setup_recurring_billing_plan(
         self,
         company_name: str = None,
@@ -45,6 +62,7 @@ class ProjectBillingWorkflow:
 
         self.project_page.select_billing_type("Recurring")
         self.project_page.select_billing_currency(currency)
+        self._ensure_billing_entity_selected()
         self.project_page.select_billing_cycle(cycle)
         self.project_page.set_recurring_dates(start_date=effective_start, next_invoice_date=effective_next)
         self.project_page.toggle_auto_generate_invoice(enable=auto_generate)
@@ -61,8 +79,9 @@ class ProjectBillingWorkflow:
             gst_percent="18",
         )
 
-        # Ensure recipient email is selected
+        # Ensure recipient email and billing entity are selected before submit
         self.project_page.select_to_email()
+        self._ensure_billing_entity_selected()
 
         captured_config_id = None
         captured_project_id = None
@@ -144,6 +163,7 @@ class ProjectBillingWorkflow:
 
         self.project_page.select_billing_type("One-Time")
         self.project_page.select_billing_currency(currency)
+        self._ensure_billing_entity_selected()
         self.project_page.set_one_time_dates(invoice_date=effective_inv, due_date=effective_due)
 
         # Add Service Row
@@ -158,8 +178,9 @@ class ProjectBillingWorkflow:
             gst_percent="18",
         )
 
-        # Ensure recipient email is selected
+        # Ensure recipient email and billing entity are selected before submit
         self.project_page.select_to_email()
+        self._ensure_billing_entity_selected()
 
         # Submit plan
         logger.info(f"Submitting One-Time plan (generate_invoice_now={generate_invoice_now})...")
